@@ -1,0 +1,50 @@
+name: Soundcheck release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'redear-experiments/redear-experiments.php'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: soundcheck-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate WordPress plugin
+        run: |
+          set -euo pipefail
+          for source in redear-experiments/*.php redear-experiments/includes/*.php; do php -l "$source"; done
+          for asset in redear-experiments/assets/*.js; do node --check "$asset"; done
+          php tools/test-updates.php
+      - name: Package and release a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 tools/package.py)
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists. No change."
+            exit 0
+          fi
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-pre-releases --exclude-drafts --limit 100 --json tagName --jq '.[].tagName')
+          if [ -n "$previous" ]; then
+            highest=$(printf '%s\n' "$previous" "$tag" | sort -Vr | head -1)
+            test "$highest" = "$tag" || { echo "Version is older than an existing release"; exit 1; }
+          fi
+          gh release create "$tag" dist/red-ear-soundcheck.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Red Ear Soundcheck $version" \
+            --notes "Install or upgrade using the attached red-ear-soundcheck.zip in WordPress. Existing settings, tests and results are preserved."

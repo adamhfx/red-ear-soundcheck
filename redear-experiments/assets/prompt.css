@@ -1,0 +1,17 @@
+#ree-consent {
+  position: fixed; z-index: 1000000; left: 16px; bottom: 16px;
+  box-sizing: border-box; width: min(380px,calc(100vw - 32px)); padding: 20px;
+  background: #fff; color: #162438; border-radius: 12px;
+  box-shadow: 0 4px 40px #14263730; border: 1px solid #d3dce5;
+  font: 15px/1.5 system-ui, sans-serif; text-align: left;
+}
+#ree-consent p { color: inherit; font: inherit; margin: 0 0 14px; }
+#ree-consent button {
+  border: 1px solid #293e55; font: 600 14px/1.2 system-ui, sans-serif;
+  background: #fff; color: #203447; padding: 11px 16px; border-radius: 7px;
+  cursor: pointer; letter-spacing: normal; text-transform: none; margin: 0 8px 0 0;
+}
+#ree-consent button:hover { background: #eef4fa; }
+#ree-consent button:focus-visible { outline: 3px solid #076ebb; outline-offset: 2px; }
+#ree-consent.ree-min { width: auto; padding: 0; left: 6px; bottom: 6px; border-radius: 6px; }
+#ree-consent.ree-min button { font-size: 12px; padding: 6px 9px; border: none; margin: 0; }
