@@ -1,6 +1,6 @@
 # Red Ear Soundcheck
 
-<img src="redear-experiments/assets/soundcheck.png" width="255" alt="Red Ear Soundcheck">
+<img src="docs/soundcheck-header.svg" width="324" alt="Red Ear Soundcheck">
 
 A WordPress A/B testing plugin for Red Ear Media. Each installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
 
