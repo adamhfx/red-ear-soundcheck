@@ -1,6 +1,7 @@
 type Arm = 'A' | 'B';
 type Goal = 'click' | 'submit' | 'custom';
-type Assignment = { variant: Arm; goal: Goal; until: number; seen?: boolean; converted?: boolean };
+type SheetRow = { receipt: string; exposedAt: number; convertedAt: number | null; pending: boolean };
+type Assignment = { variant: Arm; goal: Goal; until: number; seen?: boolean; converted?: boolean; sheet?: SheetRow };
 type Test = HTMLElement & { dataset: { test: string; goal: Goal } & DOMStringMap };
 type Targets = { a: HTMLTemplateElement; b: HTMLTemplateElement; engaged: boolean };
 type AnalyticsWindow = Window & {
@@ -86,17 +87,94 @@ function send(id: string, entry: Assignment, event: 'ree_exposure' | 'ree_conver
 
 // Re-read the assignment to avoid reporting twice across reloads or stale tabs.
 function record(id: string, goal: Goal, exposure: boolean, expected?: Assignment) {
-  if (!allowed() || preview(id)) return;
-  for (const test of document.querySelectorAll<Test>('ree-test[data-preview]')) {
-    if (test.dataset.test === id) return;
-  }
+  if (!allowed() || isPreview(id)) return;
   const item = read(id);
   if (!item || goal !== item.goal || (expected &&
     (expected.until !== item.until || expected.variant !== item.variant))) return;
   if (exposure ? item.seen : (!item.seen || item.converted)) return;
   if (exposure) item.seen = true;
   else item.converted = true;
-  if (write(id, item)) send(id, item, exposure ? 'ree_exposure' : 'ree_conversion');
+  if (config()?.dataset.sheets === 'yes') {
+    if (exposure) {
+      const receipt = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+      item.sheet = { receipt, exposedAt: Date.now(), convertedAt: null, pending: true };
+    } else if (item.sheet) {
+      item.sheet.convertedAt = Math.max(Date.now(), item.sheet.exposedAt);
+      item.sheet.pending = true;
+    }
+  }
+  if (!write(id, item)) return;
+  if (item.sheet?.pending) void sync(id);
+  send(id, item, exposure ? 'ree_exposure' : 'ree_conversion');
+}
+
+function isPreview(id: string) {
+  return !!preview(id) || [...document.querySelectorAll<Test>('ree-test[data-preview]')].some(t => t.dataset.test === id);
+}
+
+// Send complete snapshots. A fast conversion can arrive before its exposure.
+// Keep only the latest snapshot inside the existing consent-scoped assignment.
+const sending = new Map<string, AbortController>();
+const retries = new Map<string, number>();
+function syncEnabled() { return allowed() && config()?.dataset.sheets === 'yes'; }
+function cancelSync() {
+  for (const timer of retries.values()) window.clearTimeout(timer);
+  retries.clear();
+  for (const request of sending.values()) request.abort();
+  sending.clear();
+}
+function resumeSync() {
+  if (!syncEnabled()) return;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue;
+      const id = key.slice(prefix.length);
+      if (read(id)?.sheet?.pending) void sync(id);
+    }
+  } catch { /* Storage may be disabled. */ }
+}
+async function sync(id: string, attempt = 0) {
+  if (!syncEnabled() || isPreview(id)) return;
+  const item = read(id);
+  const row = item?.sheet;
+  if (!item || !row?.pending) return;
+  const key = row.receipt + ':' + (row.convertedAt ?? 0);
+  if (sending.has(key) || retries.has(key)) return;
+  const controller = new AbortController();
+  sending.set(key, controller);
+  const timeout = window.setTimeout(() => controller.abort(), 18000);
+  let success = false;
+  let retry = true;
+  try {
+    const response = await fetch('/api/soundcheck', {
+      method: 'POST', credentials: 'omit', mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' }, keepalive: true, signal: controller.signal,
+      body: JSON.stringify({ id, goal: item.goal, variant: item.variant, receipt: row.receipt,
+        exposedAt: row.exposedAt, convertedAt: row.convertedAt })
+    });
+    // Hosts sometimes return an HTML fallback with status 200 for missing API routes.
+    success = response.status === 204;
+    retry = [408, 429].includes(response.status) || response.status >= 500;
+  } catch { /* Retry network failures separately from analytics. */ }
+  finally {
+    window.clearTimeout(timeout);
+    sending.delete(key);
+  }
+  if (!syncEnabled() || isPreview(id)) return;
+  const current = read(id);
+  if (!current?.sheet || current.sheet.receipt !== row.receipt || current.sheet.convertedAt !== row.convertedAt) return;
+  if (success) {
+    current.sheet.pending = false;
+    write(id, current);
+  } else if (retry && attempt < 3) {
+    retries.set(key, window.setTimeout(() => {
+      retries.delete(key);
+      void sync(id, attempt + 1);
+    }, 2000 * (4 ** attempt) + Math.random() * 500));
+  }
+  window.dispatchEvent(new CustomEvent('ree:sheets', {
+    detail: { experiment_id: id, status: success ? 'saved' : retries.has(key) ? 'retrying' : 'pending' }
+  }));
 }
 
 function disable(test: Test) {
@@ -177,6 +255,7 @@ function mount(test: Test) {
 }
 
 function mountAll() {
+  resumeSync();
   for (const el of active.keys()) if (!el.isConnected) disable(el);
   document.querySelectorAll<Test>('ree-test[data-test]').forEach(mount);
 }
@@ -206,7 +285,7 @@ export function boot() {
   else if (allowed()) removeAssignments(true);
   window.addEventListener('ree:consent', e => {
     w.reeAnalyticsConsent = (e as CustomEvent).detail === true;
-    if (!w.reeAnalyticsConsent) removeAssignments();
+    if (!w.reeAnalyticsConsent) { cancelSync(); removeAssignments(); }
     else if (allowed()) removeAssignments(true);
     mountAll();
   });
@@ -217,6 +296,7 @@ export function boot() {
   document.addEventListener('click', handleGoal, true);
   document.addEventListener('submit', handleGoal, true);
   document.addEventListener('astro:page-load', mountAll);
+  window.addEventListener('online', resumeSync);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && allowed()) {
       for (const test of [...active.keys()]) {

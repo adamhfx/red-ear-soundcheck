@@ -1,20 +1,22 @@
 # Red Ear Soundcheck for Astro
 
-Run a 50/50 experiment in a static or server-rendered Astro page. The browser chooses the content. The same markup can pass through a CDN. No WordPress installation, external testing server or UI framework is required.
+Run a 50/50 experiment in a static or server-rendered Astro page. The browser chooses the content. The same markup can pass through a CDN. No WordPress installation or UI framework is required. Optional [Google Sheets reporting](sheets/README.md) uses a small server route or serverless function.
 
 ## Try the demo
 
 In the source project run `npm ci` and `npm run dev` with Node 24.13 or newer in the Node 24 line. Open the address printed by Astro. The demo uses an isolated local Google tag substitute. Its event panel shows the arguments passed to the tag. No Google account is needed. **New visitor** resets just the current demo. **Preview A** and **Preview B** leave the real assignment alone.
+
+For a local simulation of both GA4 and Google Sheets, run `npm run demo:sheets` in the source project and open http://127.0.0.1:4341/. The Google Sheets preview shows the current experiment and the last ten assignments. Stop the server to discard the simulated sheet. Choose **New visitor** to make another assignment.
 
 ## Add it to a site
 
 Copy the supplied package to the site root and run
 
 ```sh
-npm install ./red-ear-soundcheck-astro-1.0.0.tgz
+npm install ./red-ear-soundcheck-astro-1.1.0.tgz
 ```
 
-Commit the tarball with the lockfile when another machine builds the site. Alternatively copy the four files in `src/soundcheck/` together into the client project and change the imports below to relative paths. Use the release archive locally. The package has no runtime npm dependencies beyond Astro.
+Commit the tarball with the lockfile when another machine builds the site. Alternatively copy `src/soundcheck/` into the client project and change the imports below to relative paths. Keep `server.ts` exclusively in the server route. The package has no runtime npm dependencies beyond Astro.
 
 ### 1. Configure the shared layout
 
@@ -102,6 +104,10 @@ function onBookingConfirmed() {
 
 For QA enable `previews` in the layout and open `?sc_preview=home-quote-v1:B` or `:A`. For a fixed preview pass `preview="B"` directly to ABTest. The previewed experiment does not record events on that page. Keep QA on staging when testing flows that navigate elsewhere.
 
+## Google Sheets
+
+After [setting up the writer and same-origin endpoint](sheets/README.md), add `sheets` to the existing layout tag. For example, use `<Soundcheck mode="gtm" sheets />` alongside GTM, or `<Soundcheck mode="local" sheets />` for Sheets alone. This is off by default. No ABTest markup changes are needed. For a clean reporting window, start with a new experiment ID.
+
 ## Google Analytics 4
 
 The two events match the WordPress plugin. Soundcheck records the first exposure when the selected element comes into view, then at most one goal per assignment. The component sends only the following experiment parameters. Google tags can independently collect standard page and device data. No form values or random browser identifiers are added by Soundcheck.
@@ -122,7 +128,7 @@ The two events match the WordPress plugin. Soundcheck records the first exposure
 - Each browser draws independently from an even distribution and keeps its assignment for 30 days in local storage for that origin. Counts can differ at small sample sizes. A new profile, cleared storage or expiry permits a new assignment. If storage is blocked, configured tests show A without reporting.
 - Both versions are present in the HTML source as inert templates. Only the selected version is mounted. JavaScript-disabled browsers get A through a noscript fallback. Reserve space for large heroes while the client module loads. Do not put secrets, access checks or private prices in a variant.
 - Use normal flow content, including headings, buttons, forms, layout components and fragments. Place the wrapper outside strict table and select structures. Use independent tests alongside one another. Avoid nesting tests. Both slots are built by Astro. Keep build-time work free of side effects. Astro can hoist scripts from either slot, so scope interactive code to the mounted element using custom elements or delegated listeners.
-- Browser events are best effort. A blocker, network error or simultaneous tabs can affect counts. Local mode emits `ree:record` on window for diagnostics. There is no central storage, WordPress dashboard link or automatic GA4 configuration.
+- Browser events are best effort. A blocker, network error or simultaneous tabs can affect counts. Local mode emits `ree:record` on window for diagnostics. Only sites that explicitly enable Sheets send snapshots to their own endpoint. The WordPress dashboard and GA4 property settings are independent.
 - Run `npm run check`, `npm test` and `npm pack` in the source folder. The demo and tests stay outside the installable package. Verified with Astro 7.5.2.
 
 [Astro slots](https://docs.astro.build/en/basics/astro-components/#named-slots) · [Google tag routing](https://developers.google.com/tag-platform/gtagjs/routing) · [Data layer](https://developers.google.com/tag-platform/tag-manager/datalayer) · [GA4 dimensions](https://support.google.com/analytics/answer/14239696)

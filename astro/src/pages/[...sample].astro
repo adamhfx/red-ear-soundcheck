@@ -10,6 +10,7 @@ export function getStaticPaths() {
 const sample = Astro.params.sample || 'button';
 const id = 'kayak-' + sample + '-v1';
 const path = Astro.url.pathname;
+const sheets = import.meta.env.MODE === 'sheets-demo';
 ---
 <!doctype html>
 <html lang="en">
@@ -26,7 +27,7 @@ const path = Astro.url.pathname;
       window.dispatchEvent(new Event('demo:received'));
     };
   </script>
-  <Soundcheck consent="granted" previews />
+  <Soundcheck consent="granted" previews sheets={sheets} />
 </head>
 <body>
   <header><div class="wrap mast">
@@ -86,10 +87,31 @@ const path = Astro.url.pathname;
         <div class="log">
           <p id="hint"></p>
           <ol id="events" aria-live="polite"></ol>
-          <div class="safe">Events stay in this browser. No data is sent to Google.</div>
+          <div class="safe">This demo runs locally. No data is sent to Google.</div>
         </div>
       </aside>
     </div>
+    {sheets && <section class="frame sheet-demo" aria-labelledby="sheet-title">
+      <div class="bar"><h3 id="sheet-title">Google Sheets preview</h3><span id="sync" role="status">Local simulation</span></div>
+      <div class="log">
+        <p>Results for <b>{id}</b>. New visitors add rows. Conversions update the same row.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Views</th><th>Conversions</th><th>Rate</th></tr></thead>
+            <tbody id="sheet-summary"></tbody>
+          </table>
+        </div>
+        <p id="lift"></p>
+        <details>
+          <summary>Recent assignments</summary>
+          <div class="table-wrap">
+            <table><thead><tr><th>Variant</th><th>Goal</th><th>Shown · UTC</th><th>Converted · UTC</th></tr></thead>
+              <tbody id="sheet-log"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>}
     <footer><b>Soundcheck for Astro</b><span>Red Ear Media</span></footer>
   </main>
   <script>

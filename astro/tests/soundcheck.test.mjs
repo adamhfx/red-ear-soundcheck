@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { JSDOM } from 'jsdom';
+import { simulator } from './sheets-simulator.mjs';
 
 const source = name => ts.transpileModule(readFileSync('src/soundcheck/' + name + '.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -23,6 +24,8 @@ function page(t, opts = {}) {
   if (opts.item) w.localStorage.setItem(key, JSON.stringify(opts.item));
   if (opts.required) meta.dataset.consent = 'required';
   if (opts.mode) meta.content = opts.mode;
+  if (opts.sheets) meta.dataset.sheets = 'yes';
+  if (opts.fetch) w.fetch = opts.fetch;
   if (opts.stream) meta.dataset.stream = opts.stream;
   if (opts.goal) trial.dataset.goal = opts.goal;
   if (opts.load) meta.dataset.load = 'yes';
@@ -161,4 +164,73 @@ test('expired records reassign and initialize a Google tag only after consent',t
   assert.deepEqual(p.hits.map(h=>h[0]),['js','config','event']);
   assert.equal(p.hits[1][2].send_page_view,false);
   assert.equal(p.trial.dataset.variant,'B');
+});
+
+test('opt-in delivery works alongside GA4 and retries reuse the same assignment',async t=>{
+  const s=simulator('https://example.test');
+  const sent=[];
+  const opts={sheets:true,fetch:async (path,init)=>{
+    assert.equal(path,'/api/soundcheck');
+    assert.equal(init.keepalive,true);
+    assert.equal(init.referrerPolicy,'no-referrer');
+    sent.push(JSON.parse(init.body));
+    // The incoming server request does not carry the DOM's AbortSignal.
+    const {signal,...http}=init;
+    assert.equal(signal.aborted,false);
+    return s.handle(new Request('https://example.test'+path,{...http,headers:{...init.headers,origin:'https://example.test'}}));
+  }};
+  const status=p=>new Promise(resolve=>p.w.addEventListener('ree:sheets',e=>resolve(e.detail.status),{once:true}));
+  const p=page(t,{...opts,defer:true});
+  const first=status(p);
+  p.start();
+  assert.equal(await first,'saved');
+  s.statuses.offline=true;
+  const pending=status(p);p.click();p.click();
+  assert.equal(await pending,'retrying');
+  assert.equal(p.hits.length,2);
+  s.statuses.offline=false;
+  const q=page(t,{...opts,item:JSON.parse(p.w.localStorage.getItem(key)),defer:true});
+  const restored=status(q);q.start();
+  assert.equal(await restored,'saved');
+  assert.equal(q.hits.length,0);
+  assert.equal(s.log.length,2);
+  assert.equal(s.results[1][7],1);
+  assert.equal(sent.length,3);
+  assert.equal(new Set(sent.map(r=>r.receipt)).size,1);
+  assert.equal(JSON.parse(q.w.localStorage.getItem(key)).sheet.pending,false);
+  assert.ok(!JSON.stringify(p.hits).includes(sent[0].receipt));
+});
+
+test('no Sheets request by default, while denied, or in preview',t=>{
+  let calls=0;
+  for(const opts of [{},{sheets:true,required:true},{sheets:true,search:'?sc_preview=kayak-button-v1:B'}]) {
+    const p=page(t,{...opts,fetch:()=>{calls++;return Promise.resolve(new Response(null,{status:204}));}});
+    p.click();
+  }
+  assert.equal(calls,0);
+});
+
+test('revocation aborts the outstanding delivery and removes its queued data',t=>{
+  let signal;
+  const p=page(t,{sheets:true,fetch:(_,init)=>{
+    signal=init.signal;
+    return new Promise(()=>{});
+  }});
+  p.w.exports.setConsent(false);
+  assert.equal(signal.aborted,true);
+  assert.equal(p.w.localStorage.getItem(key),null);
+});
+
+test('late exposure response cannot acknowledge a pending conversion, broken Google tag cannot block Sheets',async t=>{
+  const replies=[];
+  const p=page(t,{defer:true,sheets:true,fetch:()=>new Promise(resolve=>replies.push(resolve))});
+  p.w.gtag=()=>{throw Error('blocked')};
+  p.start();p.click();
+  assert.equal(replies.length,2);
+  replies[0](new Response(null,{status:204}));
+  await new Promise(r=>setImmediate(r));
+  assert.equal(JSON.parse(p.w.localStorage.getItem(key)).sheet.pending,true);
+  replies[1](new Response('fallback',{status:200}));
+  await new Promise(r=>setImmediate(r));
+  assert.equal(JSON.parse(p.w.localStorage.getItem(key)).sheet.pending,true);
 });

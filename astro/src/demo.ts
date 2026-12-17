@@ -6,7 +6,8 @@ const preview = new URL(location.href).searchParams.get('sc_preview');
 const mode = preview === id + ':A' ? 'A' : preview === id + ':B' ? 'B' : 'live';
 const feed = document.getElementById('events')!;
 const hint = document.getElementById('hint')!;
-const historyKey = 'demo:events:' + id;
+const sheetDemo = !!document.getElementById('sheet-summary');
+const historyKey = (sheetDemo ? 'demo:sheets:events:' : 'demo:events:') + id;
 let events: Hit[] = [];
 try { events = JSON.parse(localStorage.getItem(historyKey) || '[]'); } catch {}
 document.querySelector('[data-mode="'+mode+'"]')?.setAttribute('aria-current','true');
@@ -49,6 +50,48 @@ document.getElementById('reset')!.onclick = () => {
   } catch {}
   location.assign(location.pathname);
 };
+
+if (sheetDemo) {
+  const status = document.getElementById('sync')!;
+  const percentage = (value:number|'') => value === '' ? '—' : (value*100).toFixed(1)+'%';
+  function renderTable(name:string, rows: (string|number)[][]) {
+    const table=document.getElementById(name)!;
+    table.replaceChildren();
+    for (const row of rows) {
+      const tr=document.createElement('tr');
+      for(const value of row) {
+        const cell=document.createElement('td');
+        cell.textContent=String(value);
+        tr.append(cell);
+      }
+      table.append(tr);
+    }
+  }
+  let revision=0;
+  async function refresh() {
+    const request=++revision;
+    try {
+      const response=await fetch('/simulator/'+id,{cache:'no-store'});
+      if(!response.ok) throw Error();
+      const {summary, log}=await response.json();
+      if(request!==revision) return;
+      const [a,ga,ra,b,gb,rb,lift] = summary ?? [0,0,'',0,0,'',''];
+      renderTable('sheet-summary',[['A',a,ga,percentage(ra)],['B',b,gb,percentage(rb)]]);
+      document.getElementById('lift')!.textContent=lift === ''
+        ? 'Lift needs a view in each variant and at least one A conversion.'
+        : 'B lift over A   ' + (lift>0?'+':'') + percentage(lift);
+      renderTable('sheet-log',log.map(([arm,goal,start,end]:string[])=>[arm,goal,start.slice(11,19),end?end.slice(11,19):'—']));
+    } catch { status.textContent='Local simulator unavailable'; }
+  }
+  window.addEventListener('ree:sheets',e=>{
+    const info=(e as CustomEvent).detail;
+    if(info.experiment_id !== id) return;
+    status.textContent=info.status==='saved'?'Saved locally':info.status==='retrying'?'Retrying…':'Pending';
+    void refresh();
+  });
+  window.addEventListener('pageshow',refresh);
+  void refresh();
+}
 function complete() {
   document.getElementById('feedback')!.textContent = mode === 'live' ? 'Demo complete. No booking was made.' : 'Preview only. No events recorded.';
 }

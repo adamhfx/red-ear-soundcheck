@@ -8,8 +8,10 @@ interface Props {
   consent?: 'required' | 'granted';
   /** Enable ?sc_preview=experiment-id:A or :B for QA. */
   previews?: boolean;
+  /** Mirror consented results to the same-origin /api/soundcheck server endpoint. */
+  sheets?: boolean;
 }
-const { mode = 'gtag', measurementId, loadTag = false, consent = 'required', previews = false } = Astro.props;
+const { mode = 'gtag', measurementId, loadTag = false, consent = 'required', previews = false, sheets = false } = Astro.props;
 const stream = measurementId?.trim().toUpperCase();
 if (measurementId !== undefined && !/^G-[A-Z0-9]{4,20}$/.test(stream ?? '')) {
   throw new Error('Use a GA4 G- measurement ID in Soundcheck.');
@@ -18,6 +20,7 @@ if (loadTag && !stream) throw new Error('Soundcheck loadTag requires a measureme
 if (mode !== 'gtag' && (stream || loadTag)) throw new Error('Only gtag mode accepts a measurementId or loadTag.');
 ---
 <meta name="red-ear-soundcheck" content={mode} data-stream={stream} data-consent={consent}
+  data-sheets={sheets ? 'yes' : undefined}
   data-load={loadTag ? 'yes' : undefined} data-previews={previews ? 'yes' : undefined} />
 <script>
   import { boot } from './runtime';
