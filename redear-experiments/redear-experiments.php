@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Red Ear Soundcheck
  * Description: Run two-variant page, copy, button and form tests. Compare results in WordPress and send events to GA4.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Requires at least: 6.3
  * Requires PHP: 7.4
  * Author: Red Ear Media
@@ -15,7 +15,7 @@ namespace RedEar\Experiments;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const SLUG = 'redear-experiments';
 const API = 'redear/v1';
 const PLUGIN_FILE = __FILE__;
@@ -72,8 +72,9 @@ add_action('admin_menu', function () {
     $screen = add_menu_page('Red Ear Soundcheck', 'Soundcheck', 'manage_options', SLUG, $render, 'dashicons-chart-area', 58);
     add_submenu_page(SLUG, 'Red Ear Soundcheck', 'Tests', 'manage_options', SLUG);
     $box = add_submenu_page(SLUG, 'Soundcheck consent box', 'Consent box', 'manage_options', SLUG . '-consent', $render);
-    add_action('admin_enqueue_scripts', function ($hook) use ($screen, $box) {
-        if ($hook === $screen || $hook === $box) {
+    $settings = add_submenu_page(SLUG, 'Soundcheck settings', 'Settings', 'manage_options', SLUG . '-settings', $render);
+    add_action('admin_enqueue_scripts', function ($hook) use ($screen, $box, $settings) {
+        if (in_array($hook, [$screen, $box, $settings], true)) {
             asset('variant');
             asset('prompt');
             asset('admin', ['ree-variant', 'ree-prompt']);
@@ -81,8 +82,10 @@ add_action('admin_menu', function () {
             wp_enqueue_style('ree-prompt', plugins_url('assets/prompt.css', PLUGIN_FILE), ['ree-admin'], VERSION);
             $boot = [
                 'boxPage' => $hook === $box,
+                'settingsPage' => $hook === $settings,
                 'dashboard' => dashboard_url(),
                 'boxUrl' => dashboard_url() . '-consent',
+                'settingsUrl' => dashboard_url() . '-settings',
                 'privacy' => get_privacy_policy_url(),
                 'palette' => consent_palette(),
                 'api' => rest_url(API . '/'),

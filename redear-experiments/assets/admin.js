@@ -55,9 +55,11 @@
       box.scrollIntoView({block:'center'});
     } else root.textContent = error.message || String(error);
   }
-  function layout(content, nav = true) {
-    root.innerHTML = '<div class="re-top' + (nav ? '' : ' re-setup-head') + '"><img class="re-brand" src="' + esc(c.logo) + '" width="240" height="80" alt="Red Ear Soundcheck">' +
-      (nav ? '<nav>' + btn('home','Tests','plain') + btn('settings',icon('gear') + ' Settings','plain') +
+  const settingsLink = (label,kind) => '<a class="re-btn ' + kind + '" href="' + esc(c.settingsUrl) + '">' + icon('gear') + ' ' + label + '</a>';
+  function layout(content) {
+    const nav = state.settings?.origin === c.home;
+    root.innerHTML = '<div class="re-top"><img class="re-brand" src="' + esc(c.logo) + '" width="240" height="80" alt="Red Ear Soundcheck">' +
+      (nav ? '<nav>' + btn('home','Tests','plain') + settingsLink('Settings','plain') +
         '<a class="re-btn plain" href="' + esc(c.boxUrl) + '">' + icon('shield') + ' Consent box</a></nav>' : '') +
       '<span class="re-site">' + esc(new URL(c.home).host) + '</span></div><div id="re-error" hidden role="alert"></div>' +
       (notice ? note(esc(notice)) : '') + content + '<div class="re-foot">Red Ear Media &nbsp; / &nbsp; Soundcheck ' + esc(c.version) + '</div>';
@@ -219,7 +221,7 @@
       '<aside class="re-panel re-box-preview"><div class="re-kicker">Live preview</div><h3 id="re-box-caption"></h3>' +
       '<div id="re-box-surface"></div><p>Try either button to see how visitors reopen the box. Preview clicks stay here.</p>' +
       '<hr><p>' + (step ? 'Your changes take effect when you finish setup.' :
-        'This prompt controls Soundcheck experiments only. Use an existing site banner if one is already active.') + '</p></aside></div>', !step);
+        'This prompt controls Soundcheck experiments only. Use an existing site banner if one is already active.') + '</p></aside></div>');
     showColors();
     renderBoxPreview(true);
     navigate();
@@ -246,7 +248,7 @@
   }
   function wizard() {
     const returning = state.settings?.origin === c.home;
-    const head = '<div class="re-setup">' + title(returning ? 'Site settings' : 'Set up your first test','Choose how this site measures experiments. You can change these settings later.') +
+    const head = '<div class="re-heading">' + title(returning ? 'Site settings' : 'Set up your first test','Choose how this site measures experiments. You can change these settings later.') + '</div>' +
       '<ol class="re-steps">' + ['Analytics','Consent & devices','Review'].map((label,i) => '<li class="' + (i + 1 === step ? 'current' : i < step ? 'done' : '') + '"><span>' + (i < step - 1 ? icon('check') : i+1) + '</span>' + label + '</li>').join('') + '</ol>';
     const s = settings;
     let body, aside;
@@ -279,7 +281,7 @@
       '<div class="re-grid"><section class="re-panel">' + body + '<div class="re-actions">' +
       (step > 1 ? btn('back','Back') : returning ? btn('home','Cancel','plain') : '') +
       btn('next',(step < 3 ? 'Continue' : returning ? 'Save settings' : 'Save & create a test') + icon('next'),'primary push') +
-      '</div></section><aside class="re-aside">' + aside + '</aside></div></div>',false);
+      '</div></section><aside class="re-aside">' + aside + '</aside></div>');
   }
 
 
@@ -390,7 +392,7 @@
     }).join('');
     layout('<div class="re-heading">' + title('A/B tests',live + ' running · ' + esc(modes[state.settings.mode]) + (state.settings.measurement ? ' · ' + state.settings.measurement : '')) + btn('new',icon('plus') + ' New test','primary') + '</div>' +
       (cards || '<section class="re-panel re-empty">' + icon('chart') + '<h3>Start with one change</h3><p>Choose a page, test a variation and measure the result.</p>' + btn('new','Create a test','primary') + '</section>') +
-      '<div class="re-actions">' + btn('refresh','Refresh results','link') + btn('settings',icon('gear') + ' Reporting & consent','link push') + '</div>');
+      '<div class="re-actions">' + btn('refresh','Refresh results','link') + settingsLink('Reporting & consent','link push') + '</div>');
   }
   function detail(id) {
     selected = id; editor = null;
@@ -594,6 +596,11 @@
     }
     editor[key] = value;
   }
+  function afterSetup() {
+    step = 0;
+    notice = 'Settings saved. Clear any page and CDN caches after settings changes.';
+    if (!state.tests.length) edit({...blank,type:'cta'}); else home();
+  }
   async function save(action, id, data) {
     if (busy) return;
     busy = true; root.setAttribute('aria-busy','true');
@@ -606,9 +613,11 @@
           boxEditor();
           return;
         }
-        step = 0;
-        notice = 'Setup saved. Clear any page and CDN caches after settings changes.';
-        if (!state.tests.length) edit({...blank,type:'cta'}); else home();
+        if (c.settingsPage || c.boxPage) {
+          location.replace(c.dashboard + '#settings-saved');
+          return;
+        }
+        afterSetup();
       } else if (action === 'delete') {
         notice = 'Experiment deleted.'; home();
       } else {
@@ -676,7 +685,7 @@
     try {
       switch (action) {
         case 'home':
-          if (c.boxPage) { location.assign(c.dashboard); break; }
+          if (c.boxPage || c.settingsPage) { location.assign(c.dashboard); break; }
           step = 0; home(); navigate(); break;
         case 'box-edit': boxEditor(); break;
         case 'box-reset': boxEditor(true); break;
@@ -707,9 +716,6 @@
           else await save('settings','',{...settings,box});
           break;
         }
-        case 'settings':
-          if (c.boxPage) { location.assign(c.dashboard + '&setup=1'); break; }
-          beginSettings(); break;
         case 'scan': detect(false); break;
         case 'use-id': settings.mode = 'gtag'; settings.measurement = el.dataset.value; wizard(); break;
         case 'next':
@@ -760,8 +766,12 @@
   });
   async function refresh() {
     state = await api('state');
-    if (!state.settings || state.settings.origin !== c.home || new URL(location.href).searchParams.get('setup') === '1') beginSettings();
+    if (c.settingsPage || !state.settings || state.settings.origin !== c.home || new URL(location.href).searchParams.get('setup') === '1') beginSettings();
     else if (c.boxPage) { settings = {...state.settings}; boxEditor(); }
+    else if (location.hash === '#settings-saved') {
+      history.replaceState(null, '', c.dashboard);
+      afterSetup();
+    }
     else if (selected) detail(selected);
     else home();
   }

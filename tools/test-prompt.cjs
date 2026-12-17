@@ -36,11 +36,11 @@ test('integrations stay independent of prompt and escape unsafe URLs', async()=>
  for(const consent of ['wp','bridge']){const v=await visitor({consent,box:custom});assert.equal(v.get(),null);assert.equal(v.win.localStorage.length,0);assert.deepEqual(v.events,[]);}
  const v=await visitor({mode:'gtm',box:{heading:'<img>',privacy:'javascript:alert(1)'}});assert.equal(v.get().querySelector('img,a'),null);assert(v.get().textContent.includes('Google Analytics'));
 });
-async function admin(previous,boxPage,palette) {
- const win=new JSDOM('<body><div id="ree-app"></div></body>',{url:url+'wp-admin/admin.php',runScripts:'outside-only'}).window;
+async function admin(previous,boxPage,palette,settingsPage=false,fragment='') {
+ const win=new JSDOM('<body><div id="ree-app"></div></body>',{url:url+'wp-admin/admin.php'+fragment,runScripts:'outside-only'}).window;
  const d=win.document,query=s=>d.querySelector(s);
  let last=null;
- win.reeConfig={boxPage,palette,api:url+'api/',dashboard:url+'main',boxUrl:url+'settings',home:url,site:'Demo',logo:'/demo.png',version:'1.3.0'};
+ win.reeConfig={boxPage,settingsPage,palette,api:url+'api/',dashboard:url+'main',boxUrl:url+'consent',settingsUrl:url+'settings',home:url,site:'Demo',logo:'/demo.png',version:'1.3.1'};
  win.AbortSignal=AbortSignal;win.scrollTo=()=>{};win.HTMLElement.prototype.scrollIntoView=()=>{};
  win.fetch=async (path,req)=>{if(path===url)return {ok:true,text:async()=>''};if(req?.body)last=JSON.parse(req.body);
  return {ok:true,json:async()=>({settings:last?.data??previous,revision:'rev',tests:[],pages:[]})};};
@@ -49,6 +49,44 @@ async function admin(previous,boxPage,palette) {
  const field=(k,v)=>{const el=query('[data-box="'+k+'"]');el.value=v;el.dispatchEvent(new win.Event('input',{bubbles:true}));};
  return {query,click,field,last:()=>last,win};
 }
+test('Settings opens the existing configuration without writing and the dashboard shortcuts use its URL',async()=>{
+ const prior={...settings,mode:'gtag',measurement:'G-TEST001',width:820,box:custom};
+ for (const isBox of [false,true]) {
+  const a=await admin(prior,isBox);
+  assert.equal(a.query('nav a[href="'+url+'settings"]').textContent.trim(),'Settings');
+  if (!isBox) assert.equal(a.query('a.push').href,url+'settings');
+ }
+ const a=await admin(prior,false,null,true);
+ assert.equal(a.query('h2').textContent,'Site settings');
+ assert.equal(a.query('#re-measurement').value,prior.measurement);
+ assert.equal(a.query('.re-actions [data-do=home]').textContent,'Cancel');
+ await a.click('next');assert.equal(a.query('#re-width').value,'820');
+ assert(a.query('[name=consent][value=prompt]').checked);
+ await a.click('box-edit');assert.equal(a.query('#re-heading').value,custom.heading);
+ await a.click('box-back');await a.click('next');
+ assert.match(a.query('[data-do=next]').textContent,/Save settings/);assert.equal(a.last(),null);
+});
+test('Tests, Consent box and each Settings step share one header and title layout',async()=>{
+ const dashboard=await admin(settings,false);
+ const header=dashboard.query('.re-top').outerHTML;
+ const check=a=>{
+  assert.equal(a.query('.re-top').outerHTML,header);
+  assert(a.query('#ree-app > .re-heading h2'));
+ };
+ check(await admin(settings,true));
+ const wizard=await admin(settings,false,null,true);
+ check(wizard);await wizard.click('next');check(wizard);
+ await wizard.click('box-edit');check(wizard);
+ await wizard.click('box-back');await wizard.click('next');check(wizard);
+ const first=await admin(null,false);
+ assert(first.query('.re-top .re-brand'));assert(!first.query('nav'));
+});
+test('returning from Settings shows a one-time confirmation and keeps the first-test workflow',async()=>{
+ const a=await admin(settings,false,null,false,'#settings-saved');
+ assert.match(a.query('.re-note').textContent,/Settings saved/);
+ assert.equal(a.win.location.href,url+'main');
+ assert.equal(a.query('h2').textContent,'New experiment');assert.equal(a.last(),null);
+});
 test('dedicated editor updates live, reset only changes draft, no preview storage, settings saved',async()=>{
  const a=await admin(settings,true);await a.click('box-reset');
  for(const [key,value] of Object.entries(custom))a.field(key,value);

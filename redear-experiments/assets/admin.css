@@ -1,3 +1,5 @@
+/* Keep shorter Soundcheck screens aligned with pages that need a scrollbar. */
+html:has(#ree-app) { scrollbar-gutter:stable; }
 #ree-app {
   --ink:#162e3a; --muted:#566b77; --accent:#075f59; --line:#d8e1e4; --light:#e5f4f1; --paper:#fff;
   width:calc(100% - 42px); max-width:1120px; margin:22px auto 0; color:var(--ink);
@@ -23,11 +25,8 @@
 #ree-app .re-inline, #ree-app .re-dialog-head, #ree-app .re-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 #ree-app .re-top { padding:0 0 18px; border-bottom:1px solid #ccd7da; margin-bottom:32px; }
 #ree-app .re-brand { display:block; height:auto; width:178px; max-width:100%; margin-right:16px; }
-#ree-app .re-setup-head { max-width:970px; margin:0 auto 28px; padding:0 0 14px; }
-#ree-app .re-setup-head .re-brand { width:228px; }
 #ree-app .re-site { margin-left:auto; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
 #ree-app .re-foot { padding:24px 0 16px; text-align:center; font-size:12px; color:var(--muted); }
-#ree-app .re-setup { max-width:970px; margin:0 auto; }
 #ree-app .re-steps { list-style:none; display:flex; align-items:center; margin:25px 0; gap:16px; }
 #ree-app .re-steps li { display:flex; align-items:center; flex:1; gap:10px; color:var(--muted); font-weight:600; }
 #ree-app .re-steps li:not(:last-child)::after { content:""; height:1px; background:#c6d1d6; flex:1; margin-left:8px; }
@@ -188,7 +187,6 @@
   #ree-app .re-types .re-choice { padding-right:40px; }
   #ree-app .re-top { margin-bottom:20px; }
   #ree-app .re-brand { margin-right:0; width:154px; }
-  #ree-app .re-setup-head .re-brand { width:min(198px,80%); }
   #ree-app .re-test { gap:8px; }
   #ree-app .re-row { flex-direction:column; gap:2px; }
   #ree-app .re-row strong { text-align:left; }

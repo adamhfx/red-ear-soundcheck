@@ -4,7 +4,11 @@
 
 A WordPress A/B testing plugin for Red Ear Media. Each installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
 
-## New in 1.3.0
+## New in 1.3.1
+
+Open **Soundcheck → Settings** in the WordPress sidebar to review analytics, choose a consent provider or change the mobile breakpoint. Tests, Consent box and Settings now share the same header and page width. Select **Save settings** on the review step to apply changes, or **Cancel** on the first step to return to Tests without saving.
+
+## Consent box colours
 
 Open **Soundcheck → Consent box → Edit colours** to use your WordPress palette or pick exact brand colours. The [colour guide](#match-a-clients-brand) explains the options. Sites upgrading from an earlier version keep their existing appearance.
 
