@@ -2,7 +2,19 @@
 
 <img src="redear-experiments/assets/soundcheck.png" width="255" alt="Red Ear Soundcheck">
 
-A WordPress A/B testing plugin for Red Ear Media. Each installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
+Red Ear Soundcheck runs A/B tests on [Astro sites](astro/README.md) and [WordPress sites](#wordpress-plugin). Both support Google Analytics 4. Google Sheets reporting is available for Astro only.
+
+## Google Sheets for Astro
+
+The [Google Sheets setup guide](astro/sheets/README.md) walks you through connecting a private spreadsheet, deploying the [Apps Script](astro/sheets/Soundcheck.gs) and adding the [server endpoint](astro/sheets/endpoint.ts). Then add `sheets` to the existing `<Soundcheck />` component. You can keep GA4 enabled or use Sheets alone.
+
+**Soundcheck results** compares views, conversions, conversion rates and relative lift for A and B. **Soundcheck log** adds a row when a visitor first sees a variant after granting consent and updates that row when they convert.
+
+To [try the local simulator](astro/README.md#try-the-demo) without a Google account, run `cd astro`, `npm ci` and `npm run demo:sheets` from the repository root. Open [the demo](http://127.0.0.1:4341/), click the tour button and check **Google Sheets preview**.
+
+## WordPress plugin
+
+Each WordPress installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
 
 ## Installing or upgrading from 1.0.x
 

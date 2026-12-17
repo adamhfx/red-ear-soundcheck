@@ -1,16 +1,51 @@
 # Red Ear Soundcheck for Astro
 
-Run a 50/50 experiment in a static or server-rendered Astro page. The browser chooses the content. The same markup can pass through a CDN. No WordPress installation or UI framework is required. Optional [Google Sheets reporting](sheets/README.md) uses a small server route or serverless function.
+Run a 50/50 experiment on a static or server-rendered Astro page. The browser chooses the content. The same markup can pass through a CDN. No WordPress installation or UI framework is required.
+
+[Google Sheets](#google-sheets) · [Local demo](#try-the-demo) · [Installation](#add-it-to-a-site) · [GA4](#google-analytics-4)
+
+## Google Sheets
+
+Soundcheck for Astro 1.1.0 can send results to a private Google Sheet as visitors see a variant and complete its goal. You can use Sheets alongside GA4 or on its own. Reporting is off by default.
+
+| Spreadsheet tab | What you’ll see |
+| --- | --- |
+| **Soundcheck results** | A and B views, conversions, conversion rates and B’s relative lift over A, grouped by site, experiment and goal. |
+| **Soundcheck log** | One row per experiment assignment. A conversion adds a timestamp to that row. Repeat clicks don’t increase the count. |
+
+**[Open the Google Sheets setup guide](sheets/README.md)** for deployment, permissions and troubleshooting. To connect a client site after [installation](#add-it-to-a-site), follow these steps.
+
+1. In a dedicated Google Sheet, open **Extensions → Apps Script**. Paste [Soundcheck.gs](sheets/Soundcheck.gs), run `setupSoundcheck` and deploy it as a web app.
+2. Save the deployment URL and signing key as `SOUNDCHECK_SHEETS_URL` and `SOUNDCHECK_SHEETS_SECRET` on the server. Keep both out of browser code and `PUBLIC_` variables.
+3. Copy [endpoint.ts](sheets/endpoint.ts) to `src/pages/api/soundcheck.ts`. Set the site origin and list each experiment ID with its goal. For the examples below, use `'home-quote-v1': 'click'` and `'mobile-lead-v1': 'custom'`. Static sites need a serverless function at `/api/soundcheck` on the same domain.
+4. [Connect consent](#2-connect-consent) and add `sheets` to the existing component in the shared layout. Choose one configuration below. Your `<ABTest>` markup stays the same.
+
+| Reporting destination | Shared layout |
+| --- | --- |
+| Existing Google tag and Sheets | `<Soundcheck measurementId={import.meta.env.PUBLIC_GA4_ID} sheets />` |
+| Google Tag Manager and Sheets | `<Soundcheck mode="gtm" sheets />` |
+| Sheets alone | `<Soundcheck mode="local" sheets />` |
+
+**Verify on staging.** Grant analytics consent in a fresh browser and view a test. Check for a new log row, complete the goal, then confirm the same row has a conversion time and the totals changed. Preview visits are excluded. Use a fresh experiment ID for a new reporting period. Earlier GA4 events aren’t imported.
 
 ## Try the demo
 
 In the source project run `npm ci` and `npm run dev` with Node 24.13 or newer in the Node 24 line. Open the address printed by Astro. The demo uses an isolated local Google tag substitute. Its event panel shows the arguments passed to the tag. No Google account is needed. **New visitor** resets just the current demo. **Preview A** and **Preview B** leave the real assignment alone.
 
-For a local simulation of both GA4 and Google Sheets, run `npm run demo:sheets` in the source project and open http://127.0.0.1:4341/. The Google Sheets preview shows the current experiment and the last ten assignments. Stop the server to discard the simulated sheet. Choose **New visitor** to make another assignment.
+To simulate both GA4 and Sheets, run the following from the source folder containing `package.json` (`astro/` in the repository).
+
+```sh
+npm ci
+npm run demo:sheets
+```
+
+Open [the local demo](http://127.0.0.1:4341/) in **Live split** mode. Click the tour button and check **Google Sheets preview**. Expand **Recent assignments** to see the conversion timestamp. Choose **New visitor** to add another row. Restarting the server clears the simulated Sheet. The demo sends nothing to Google.
 
 ## Add it to a site
 
-Copy the supplied package to the site root and run
+If you cloned the repository, run `npm pack` in `astro/` to build `red-ear-soundcheck-astro-1.1.0.tgz`. If you downloaded the installable package, you already have this file.
+
+Copy the package to the client site root and run
 
 ```sh
 npm install ./red-ear-soundcheck-astro-1.1.0.tgz
@@ -103,10 +138,6 @@ function onBookingConfirmed() {
 | `custom` | Use `convert(id)` after confirmed success. A previous exposure is required. |
 
 For QA enable `previews` in the layout and open `?sc_preview=home-quote-v1:B` or `:A`. For a fixed preview pass `preview="B"` directly to ABTest. The previewed experiment does not record events on that page. Keep QA on staging when testing flows that navigate elsewhere.
-
-## Google Sheets
-
-After [setting up the writer and same-origin endpoint](sheets/README.md), add `sheets` to the existing layout tag. For example, use `<Soundcheck mode="gtm" sheets />` alongside GTM, or `<Soundcheck mode="local" sheets />` for Sheets alone. This is off by default. No ABTest markup changes are needed. For a clean reporting window, start with a new experiment ID.
 
 ## Google Analytics 4
 
