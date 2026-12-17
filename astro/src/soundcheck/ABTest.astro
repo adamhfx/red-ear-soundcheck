@@ -1,0 +1,29 @@
+---
+interface Props {
+  /** Unique per experiment. Change the ID when starting a fresh test. */
+  id: string;
+  goal?: 'click' | 'submit' | 'custom';
+  /** Audience filter, evaluated when the page loads. */
+  media?: string;
+  /** Force a visual preview and suppress measurement. */
+  preview?: 'A' | 'B';
+}
+const { id, goal = 'click', media, preview } = Astro.props;
+if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(id ?? '')) {
+  throw new Error('Soundcheck needs an experiment ID starting with a letter (1–64 letters, numbers, hyphens or underscores).');
+}
+if (!Astro.slots.has('a') || !Astro.slots.has('b')) {
+  throw new Error('Soundcheck ' + id + ' requires both slot="a" and slot="b".');
+}
+if (!['click', 'submit', 'custom'].includes(goal)) throw new Error('Unknown Soundcheck goal.');
+if (preview !== undefined && preview !== 'A' && preview !== 'B') throw new Error('Preview must be A or B.');
+---
+<ree-test data-test={id} data-goal={goal} data-media={media} data-preview={preview} style="display:contents">
+  <template data-a><slot name="a" /></template>
+  <template data-b><slot name="b" /></template>
+  <noscript><slot name="a" /></noscript>
+</ree-test>
+<script>
+  import { boot } from './runtime';
+  boot();
+</script>

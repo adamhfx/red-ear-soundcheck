@@ -1,0 +1,99 @@
+---
+import ABTest from '../soundcheck/ABTest.astro';
+import Soundcheck from '../soundcheck/Soundcheck.astro';
+import Harbour from '../components/Harbour.astro';
+import '../demo.css';
+
+export function getStaticPaths() {
+  return [undefined, 'headline', 'form'].map(sample => ({ params: { sample } }));
+}
+const sample = Astro.params.sample || 'button';
+const id = 'kayak-' + sample + '-v1';
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Soundcheck for Astro · Try an experiment</title>
+  <link rel="icon" href="data:," />
+  <!-- The demo intercepts the tag locally. Never put this stub on a client site. -->
+  <script is:inline>
+    window.demoQueue = [];
+    window.gtag = function (type, event, params) {
+      if (type === 'event') window.demoQueue.push({ event, ...params });
+      window.dispatchEvent(new Event('demo:received'));
+    };
+  </script>
+  <Soundcheck consent="granted" previews />
+</head>
+<body>
+  <header><div class="wrap mast">
+    <img src="/soundcheck.png" alt="Red Ear Soundcheck" width="173" height="58" />
+    <span class="astro">Astro</span><span class="local"><i></i> Local demo</span>
+  </div></header>
+  <main class="wrap" data-demo={id}>
+    <div class="intro">
+      <div><h1>Try an A/B test</h1><p>Each new visitor has a 50% chance of seeing either version.</p></div>
+      <button class="new" id="reset"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10a8 8 0 1 0-2 8M20 3v7h-7"/></svg> New visitor</button>
+    </div>
+    <nav aria-label="Experiment">
+      {['button','headline','form'].map((key,i)=><a aria-current={sample === key ? 'page' : undefined} href={i === 0 ? '/' : '/' + key + '/'}>{['Button','Headline','Booking form'][i]}</a>)}
+    </nav>
+    <div class="grid">
+      <section class="frame">
+        <div class="bar">
+          <strong id="status" aria-live="polite">Assigning…</strong>
+          <div class="switch" aria-label="Preview a version">
+            <a href={path} data-mode="live">Live split</a>
+            {['A','B'].map(arm=><a href={path+'?sc_preview='+id+':'+arm} data-mode={arm}>Preview {arm}</a>)}
+          </div>
+        </div>
+        <article>
+          <div class="art"><Harbour /></div>
+          <div class="content">
+            <small>HARBOUR PADDLE &nbsp; / &nbsp; HALIFAX, NS</small>
+            {sample === 'headline' ?
+              <ABTest id={id}>
+                <h2 slot="a">See Halifax from the water.</h2>
+                <h2 slot="b">Paddle into the sunset.</h2>
+              </ABTest> : <h2>See Halifax from the water.</h2>}
+            {sample !== 'form' && <p>Join a two-hour guided kayak tour along the waterfront. Gear and a beginner lesson are included.</p>}
+            {sample === 'button' ?
+              <ABTest id={id}>
+                <button slot="a" class="cta" data-sc-goal>Book a tour <span aria-hidden="true">→</span></button>
+                <button slot="b" class="cta" data-sc-goal>Check availability <span aria-hidden="true">→</span></button>
+              </ABTest> : sample === 'headline' ?
+              <button class="cta" data-sc-goal={id}>Book a tour <span aria-hidden="true">→</span></button> :
+              <ABTest id={id} goal="submit">
+                <form slot="a">
+                  <label>Departure<select><option>9 am</option><option>6 pm</option></select></label>
+                  <label>Group size<select><option>One paddler</option><option>Two paddlers</option></select></label>
+                  <button class="cta">Find a tour →</button>
+                </form>
+                <form slot="b">
+                  <label>Group size<select><option>One paddler</option><option>Two paddlers</option></select></label>
+                  <button class="cta">Find a tour →</button>
+                </form>
+              </ABTest>}
+            <div id="feedback" role="status"></div>
+          </div>
+        </article>
+      </section>
+      <aside>
+        <div class="bar"><h3>GA4 events</h3><span class="count">0</span></div>
+        <div class="log">
+          <p id="hint"></p>
+          <ol id="events" aria-live="polite"></ol>
+          <div class="safe">Events stay in this browser. No data is sent to Google.</div>
+        </div>
+      </aside>
+    </div>
+    <footer><b>Soundcheck for Astro</b><span>Red Ear Media</span></footer>
+  </main>
+  <script>
+    import '../demo';
+  </script>
+</body>
+</html>

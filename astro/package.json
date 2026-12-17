@@ -1,0 +1,37 @@
+{
+  "name": "@red-ear/soundcheck-astro",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Consent-aware A/B components and GA4 events for Astro",
+  "license": "GPL-2.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adamhfx/red-ear-soundcheck.git",
+    "directory": "astro"
+  },
+  "files": [
+    "src/soundcheck",
+    "README.md"
+  ],
+  "exports": {
+    "./ABTest.astro": "./src/soundcheck/ABTest.astro",
+    "./Soundcheck.astro": "./src/soundcheck/Soundcheck.astro",
+    "./client": "./src/soundcheck/client.ts"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "peerDependencies": {
+    "astro": ">=5 <8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "astro": "7.5.2",
+    "jsdom": "28.1.0",
+    "typescript": "5.9.3"
+  }
+}
