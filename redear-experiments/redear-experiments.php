@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Red Ear Soundcheck
  * Description: Run two-variant page, copy, button and form tests. Compare results in WordPress and send events to GA4.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.3
  * Requires PHP: 7.4
  * Author: Red Ear Media
@@ -15,7 +15,7 @@ namespace RedEar\Experiments;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const SLUG = 'redear-experiments';
 const API = 'redear/v1';
 const PLUGIN_FILE = __FILE__;
@@ -65,15 +65,24 @@ add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($links)
 });
 
 add_action('admin_menu', function () {
-    $screen = add_menu_page('Red Ear Soundcheck', 'Soundcheck', 'manage_options', SLUG, function () {
+    $render = function () {
         echo '<div class="wrap" id="ree-app"><h1>Red Ear Soundcheck</h1><p role="status">Opening your workspace…</p></div>';
-    }, 'dashicons-chart-area', 58);
-    add_action("load-$screen", function () {
-        add_action('admin_enqueue_scripts', function () {
+    };
+    $screen = add_menu_page('Red Ear Soundcheck', 'Soundcheck', 'manage_options', SLUG, $render, 'dashicons-chart-area', 58);
+    add_submenu_page(SLUG, 'Red Ear Soundcheck', 'Tests', 'manage_options', SLUG);
+    $box = add_submenu_page(SLUG, 'Soundcheck consent box', 'Consent box', 'manage_options', SLUG . '-consent', $render);
+    add_action('admin_enqueue_scripts', function ($hook) use ($screen, $box) {
+        if ($hook === $screen || $hook === $box) {
             asset('variant');
-            asset('admin', ['ree-variant']);
+            asset('prompt');
+            asset('admin', ['ree-variant', 'ree-prompt']);
             wp_enqueue_style('ree-admin', plugins_url('assets/admin.css', PLUGIN_FILE), [], VERSION);
+            wp_enqueue_style('ree-prompt', plugins_url('assets/prompt.css', PLUGIN_FILE), ['ree-admin'], VERSION);
             $boot = [
+                'boxPage' => $hook === $box,
+                'dashboard' => dashboard_url(),
+                'boxUrl' => dashboard_url() . '-consent',
+                'privacy' => get_privacy_policy_url(),
                 'api' => rest_url(API . '/'),
                 'nonce' => wp_create_nonce('wp_rest'),
                 'home' => home_url('/'),
@@ -84,7 +93,7 @@ add_action('admin_menu', function () {
                 'version' => VERSION,
             ];
             inject('admin', $boot);
-        });
+        }
     });
 });
 
@@ -125,14 +134,19 @@ add_action('wp_enqueue_scripts', function () {
         return;
     }
     asset('variant');
-    asset('visitor', ['ree-variant']);
+    $dependencies = ['ree-variant'];
+    if ($settings['consent'] === 'prompt') {
+        asset('prompt');
+        $dependencies[] = 'ree-prompt';
+        wp_enqueue_style('ree-prompt', plugins_url('assets/prompt.css', PLUGIN_FILE), [], VERSION);
+    } else {
+        unset($settings['box']);
+    }
+    asset('visitor', $dependencies);
     inject('visitor', [
         'tests' => $live, 'settings' => $settings, 'endpoint' => rest_url(API . '/record'),
         'store' => 'ree:' . get_current_blog_id() . ':' . substr(md5(home_url('/')), 0, 8) . ':'
     ]);
-    if ($settings['consent'] === 'prompt') {
-        wp_enqueue_style('ree-prompt', plugins_url('assets/prompt.css', PLUGIN_FILE), [], VERSION);
-    }
 }, 1);
 
 // Keep B out of the normal layout even before launch and after a pause.

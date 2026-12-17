@@ -57,7 +57,8 @@
   }
   function layout(content, nav = true) {
     root.innerHTML = '<div class="re-top' + (nav ? '' : ' re-setup-head') + '"><img class="re-brand" src="' + esc(c.logo) + '" width="240" height="80" alt="Red Ear Soundcheck">' +
-      (nav ? '<nav>' + btn('home','Tests','plain') + btn('settings',icon('gear') + ' Settings','plain') + '</nav>' : '') +
+      (nav ? '<nav>' + btn('home','Tests','plain') + btn('settings',icon('gear') + ' Settings','plain') +
+        '<a class="re-btn plain" href="' + esc(c.boxUrl) + '">' + icon('shield') + ' Consent box</a></nav>' : '') +
       '<span class="re-site">' + esc(new URL(c.home).host) + '</span></div><div id="re-error" hidden role="alert"></div>' +
       (notice ? note(esc(notice)) : '') + content + '<div class="re-foot">Red Ear Media &nbsp; / &nbsp; Soundcheck ' + esc(c.version) + '</div>';
     notice = '';
@@ -98,6 +99,63 @@
     settings = previous ? {...previous} : {mode:'', measurement:'', consent:c.consentAPI ? 'wp' : 'prompt', width:767};
     editor = null; step = 1; wizard(); detect(!previous); navigate();
   }
+  let boxDraft, previewOpen = true;
+  const positions = {left:'Bottom left',center:'Bottom centre',right:'Bottom right'};
+  function renderBoxPreview(open) {
+    previewOpen = open;
+    const surface = $('#re-box-surface');
+    const restoreFocus = surface.contains(document.activeElement);
+    const view = window.RedEarPrompt.render({mode:settings.mode, box:boxDraft},open,
+      () => renderBoxPreview(false), () => renderBoxPreview(true));
+    surface.dataset.position = boxDraft.position;
+    surface.replaceChildren(view);
+    if (restoreFocus) view.querySelector('button').focus({preventScroll:true});
+    $('#re-box-caption').textContent = positions[boxDraft.position] + ' · ' + (open ? 'First visit' : 'After a choice');
+  }
+  function boxEditor(reset = false) {
+    const prompt = window.RedEarPrompt;
+    boxDraft = {...prompt.defaults, ...(reset ? {} : settings.box)};
+    const b = boxDraft;
+    const control = (key,label,html,hint) => field(key,label,html.replace('data-field=', 'data-box='),hint);
+    const textField = (key,label,max,hint = '') => control(key,label,input(key,b[key],'','maxlength="' + max + '"'),hint);
+    const policy = c.privacy ? btn('policy','Use this site’s privacy policy','link') : 'Leave blank to hide the link.';
+    const inactive = settings.consent !== 'prompt';
+    const lead = inactive ? note('The built-in box is off. This site uses ' + esc(consents[settings.consent]) +
+      '. Saving these options keeps that connection. To switch, select <strong>Ask on test pages</strong> in Settings.',true) : '';
+    const cancel = step ? btn('box-back','Cancel','plain') : '<a class="re-btn plain" href="' + esc(c.dashboard) + '">Back to tests</a>';
+    layout('<div class="re-heading">' + title('Consent box','Ask visitors before including them in a Soundcheck test.') + cancel + '</div>' +
+      lead + '<div class="re-grid re-box-editor"><section class="re-panel"><h3>Message and buttons</h3>' +
+      textField('heading','Heading (optional)',80) +
+      control('message','Message','<textarea rows="5" maxlength="600" id="re-message" data-field="message" placeholder="' +
+        esc(prompt.message(settings.mode)) + '">' + esc(b.message) + '</textarea>',
+        'Leave blank for the default message. Explain the 30-day assignment, the goal and any use of Google Analytics.') +
+      '<div class="re-pair">' + textField('decline','Decline button',32) + textField('allow','Allow button',32) + '</div>' +
+      textField('reopen','Reopen button',48,'Visitors can change their choice at any time on test pages.') +
+      textField('privacy','Privacy policy URL (optional)',1000,policy) +
+      '<hr><h3>Appearance and timing</h3><div class="re-pair">' +
+      control('position','Position',option('position',b.position,positions)) +
+      control('theme','Colour scheme',option('theme',b.theme,{light:'Light',dark:'Dark',sage:'Sage'})) + '</div>' +
+      control('days','Remember choice (days)',input('days',b.days,'180','maxlength="3" inputmode="numeric"'),
+        'Choose 1–180 days. Applies to new decisions. Existing choices keep their expiry date.') +
+      '<div class="re-actions">' + btn('box-reset','Restore defaults','link') +
+      btn('box-save',step ? 'Return to setup' : 'Save consent box','primary push') + '</div></section>' +
+      '<aside class="re-panel re-box-preview"><div class="re-kicker">Live preview</div><h3 id="re-box-caption"></h3>' +
+      '<div id="re-box-surface"></div><p>Try either button to see how visitors reopen the box. Preview clicks stay here.</p>' +
+      '<hr><p>' + (step ? 'Your changes take effect when you finish setup.' :
+        'This prompt controls Soundcheck experiments only. Use an existing site banner if one is already active.') + '</p></aside></div>', !step);
+    renderBoxPreview(true);
+    navigate();
+  }
+  function checkBox() {
+    const b = {...boxDraft};
+    for (const key of Object.keys(b)) b[key] = String(b[key]).trim();
+    if (!b.allow || !b.decline || !b.reopen) throw Error('Fill in all three button labels.');
+    if (b.allow.toLowerCase() === b.decline.toLowerCase()) throw Error('Give Allow and Decline different labels.');
+    if (!/^\d{1,3}$/.test(b.days) || +b.days < 1 || +b.days > 180) throw Error('Remember choices for 1 to 180 days.');
+    if (b.privacy && !window.RedEarPrompt.validPolicy(b.privacy)) throw Error('Enter a complete HTTP or HTTPS privacy policy URL.');
+    if ([b.heading,b.message,b.allow,b.decline,b.reopen].some(v => /[<>]/.test(v))) throw Error('Use plain text without HTML.');
+    return b;
+  }
   function analyticsHelp(mode) {
     if (mode === 'gtm') return note('Pushes <code>ree_exposure</code> and <code>ree_conversion</code> to dataLayer. In GTM, create a custom event trigger for both names and a GA4 event tag using the Event variable. Map the data layer variables <code>experiment_id</code>, <code>experiment_variant</code> and <code>experiment_goal</code>. Publish the container before testing.');
     if (mode === 'local') return note('You can add Google Analytics later in Settings.');
@@ -127,6 +185,7 @@
         card('consent','bridge',s.consent,consents.bridge,'Let your own cookie banner tell the plugin when to start.','gear') + '</div>' +
         (s.consent === 'bridge' ? note('Set <code>window.reeAnalyticsConsent = true</code> before page load when permitted. On changes, dispatch <code>window.dispatchEvent(new CustomEvent("ree:consent", {detail: true}))</code>. Use false to revoke.') : '') +
         (s.consent === 'wp' ? note('The banner must set an opt-in consent type and grant <code>statistics</code>. The API alone won’t enrol visitors.') : '') +
+        (s.consent === 'prompt' ? btn('box-edit',icon('shield') + ' Customize consent box','link re-box-link') : '') +
         field('width','Mobile breakpoint (px)',input('width',s.width,'767','inputmode="numeric" maxlength="4"'),'Mobile includes this width. Larger viewports count as desktop.');
       aside = '<div class="re-kicker">Visitor experience</div><h3>A stays in place until permission.</h3><p>Each test stores a random browser assignment for up to 30 days. No form answers are collected by the plugin.</p><hr><h4>Staff stay out</h4><p>Signed-in users are excluded. Use the preview tools to inspect both versions.</p>';
     } else {
@@ -461,6 +520,12 @@
     try {
       state = await api('save',{action,revision:state.revision,id:id||'',data});
       if (action === 'settings') {
+        if (!step && c.boxPage) {
+          settings = {...state.settings};
+          notice = 'Consent box saved. Clear the page and CDN caches to show the new settings.';
+          boxEditor();
+          return;
+        }
         step = 0;
         notice = 'Setup saved. Clear any page and CDN caches after settings changes.';
         if (!state.tests.length) edit({...blank,type:'cta'}); else home();
@@ -486,6 +551,12 @@
   }
   root.addEventListener('input', e => {
     const el = e.target, field = el.dataset.field;
+    if (el.dataset.box) {
+      boxDraft[el.dataset.box] = el.value;
+      renderBoxPreview(el.dataset.box === 'reopen' ? false :
+        ['heading','message','privacy','allow','decline'].includes(el.dataset.box) ? true : previewOpen);
+      return;
+    }
     if (!field || el.type === 'radio' || el.tagName === 'SELECT') return;
     if (step) settings[field] = el.value;
     else if (editor) {
@@ -519,8 +590,24 @@
     if ($('#re-error')) $('#re-error').hidden = true;
     try {
       switch (action) {
-        case 'home': step = 0; home(); navigate(); break;
-        case 'settings': beginSettings(); break;
+        case 'home':
+          if (c.boxPage) { location.assign(c.dashboard); break; }
+          step = 0; home(); navigate(); break;
+        case 'box-edit': boxEditor(); break;
+        case 'box-reset': boxEditor(true); break;
+        case 'policy':
+          $('#re-privacy').value = boxDraft.privacy = c.privacy;
+          renderBoxPreview(true); break;
+        case 'box-back': wizard(); navigate(); break;
+        case 'box-save': {
+          const box = checkBox();
+          if (step) { settings.box = box; wizard(); navigate(); }
+          else await save('settings','',{...settings,box});
+          break;
+        }
+        case 'settings':
+          if (c.boxPage) { location.assign(c.dashboard + '&setup=1'); break; }
+          beginSettings(); break;
         case 'scan': detect(false); break;
         case 'use-id': settings.mode = 'gtag'; settings.measurement = el.dataset.value; wizard(); break;
         case 'next':
@@ -571,7 +658,8 @@
   });
   async function refresh() {
     state = await api('state');
-    if (!state.settings || state.settings.origin !== c.home) beginSettings();
+    if (!state.settings || state.settings.origin !== c.home || new URL(location.href).searchParams.get('setup') === '1') beginSettings();
+    else if (c.boxPage) { settings = {...state.settings}; boxEditor(); }
     else if (selected) detail(selected);
     else home();
   }

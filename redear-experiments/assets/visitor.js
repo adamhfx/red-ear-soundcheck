@@ -53,31 +53,17 @@
   }
   function prompt(expanded) {
     if (!relevant || settings.consent !== 'prompt' || !document.body) return;
-    if (promptBox) promptBox.remove();
-    const box = document.createElement('aside');
-    box.id = 'ree-consent';
-    box.setAttribute('aria-label', 'Website testing preferences');
-    const button = (text, cb) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = text; b.addEventListener('click', cb); box.append(b);
+    const restoreFocus = promptBox?.contains(document.activeElement);
+    const decide = allow => {
+      const days = settings.box?.days || 180;
+      if (ls.put('choice', { allow, until: now() + day * days })) update();
+      else promptBox.remove();
     };
-    if (expanded) {
-      const copy = document.createElement('p');
-      copy.textContent = 'May we try different page versions and measure what works? We’ll store your version in this browser for 30 days and count visits and goal completions' +
-        (settings.mode === 'local' ? '.' : ' using Google Analytics and this website.') + ' You can change your choice anytime.';
-      box.append(copy);
-      const decide = allow => {
-        if (ls.put('choice', { allow, until: now() + day * 180 })) update();
-        else box.remove();
-      };
-      button('Decline', () => decide(false));
-      button('Allow', () => decide(true));
-    } else {
-      box.className = 'ree-min';
-      button('Test preferences', () => prompt(true));
-    }
-    promptBox = box;
-    document.body.append(box);
+    const next = window.RedEarPrompt.render(settings, expanded, decide, () => prompt(true));
+    promptBox?.remove();
+    promptBox = next;
+    document.body.append(next);
+    if (restoreFocus) next.querySelector('button').focus({preventScroll:true});
   }
 
   // Send only experiment identifiers and goal type. Never inspect field values.

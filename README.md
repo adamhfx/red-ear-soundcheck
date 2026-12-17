@@ -4,6 +4,10 @@
 
 A WordPress A/B testing plugin for Red Ear Media. Each installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
 
+## New in 1.2.0
+
+Use **Soundcheck → Consent box** to customize the built-in prompt and preview both visitor choices. The wizard and settings use the lighter Soundcheck logo. Updating preserves existing experiments, reporting settings and consent decisions.
+
 ## Installing or upgrading from 1.0.x
 
 Use the **red-ear-soundcheck.zip** asset on the [latest release](https://github.com/adamhfx/red-ear-soundcheck/releases/latest). The two source archives on GitHub contain development files. Version 1.1.0 introduces GitHub updates. Older installations need one manual upload.
@@ -22,7 +26,7 @@ In **Plugins → Installed Plugins**, click **Check for updates** under Red Ear 
 2. Push that change to `main`. The Soundcheck release workflow checks syntax and tests, packages only plugin files and the guide, and creates the corresponding GitHub release. Existing releases are never overwritten. A manual workflow run on main can retry a failed build.
 3. Confirm the ZIP is attached, then check for updates on staging. Publishing leaves each site's update preferences in place.
 
-To build locally run `php tools/test-updates.php` and `python tools/package.py` from the repository root. The ZIP appears in `dist`.
+To build locally run `php tools/test-updates.php`, `php tools/test-consent.php` and `python tools/package.py` from the repository root. The ZIP appears in `dist`. For the optional browser logic tests, make jsdom 28 available to Node 24 and run `node --test tools/test-prompt.cjs`.
 
 ## First installation
 
@@ -54,7 +58,7 @@ Check the events in GA4 Realtime or use Tag Assistant with DebugView. Register t
 
 Choose one method. A visitor without permission sees the original. Do not layer the built-in prompt on top of a client's existing banner.
 
-- **Ask on test pages** presents an opt-in prompt and a small Test preferences button to change the choice. The choice is reused for 180 days on this site. It controls this plugin only. It cannot block tags installed elsewhere or manage other services.
+- **Ask on test pages** presents an opt-in prompt and a small Test preferences button to change the choice. The default choice duration is 180 days. It controls this plugin only. It cannot block tags installed elsewhere or manage other services.
 - **WP Consent API** requires a compatible opt-in banner, the API, a defined opt-in consent type and an affirmative `statistics` permission. Verify both accept and decline on the actual site.
 - **Custom consent signal** works with an existing consent manager. Set the following variable in the page head using the saved statistics choice, then dispatch the event on each change. Provide an actual boolean. Default to false while unknown.
 
@@ -70,6 +74,15 @@ function syncExperimentConsent(allowed) {
 ```
 
 Call that function from the banner's initial consent callback and change callback. A withdrawal stops further experiment recording. The displayed content may remain until navigation to avoid interrupting work. Refresh after changing the decision to test a new assignment. Review the site's consent copy, analytics storage and privacy notice before rollout. WordPress's privacy guide contains starter wording.
+
+### Customize the consent box
+
+1. In the setup wizard choose **Consent & devices → Ask on test pages → Customize consent box**. Return to setup and complete the final save. On an existing site go directly to **Soundcheck → Consent box** in the WordPress sidebar.
+2. Add an optional heading, edit the message and label the decline, allow and reopen buttons. A blank message uses the default explanation for the current reporting mode. If you write your own, describe browser storage and measurement, including any use of Google Analytics.
+3. Add a privacy policy link if desired. Choose a bottom position, colour scheme and how long to remember a new choice (1–180 days). Existing choices keep their original expiry. Test assignments still last up to 30 days.
+4. Try the buttons in **Live preview**. Preview actions never enroll visitors. **Restore defaults** changes the draft. Select **Save consent box** to apply the settings, clear page and CDN caches, then check a running test while signed out in a fresh browser.
+
+Saving the box does not switch consent sources. When the site already uses WP Consent API or a custom consent signal, that integration remains in control and Soundcheck keeps its own prompt hidden.
 
 ## What to test
 

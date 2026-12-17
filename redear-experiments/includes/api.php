@@ -78,6 +78,35 @@ function choice($data, $key, $options) {
     return $v;
 }
 
+// Keep the public prompt plain text, with the same limits as the editor.
+function configure_box($input) {
+    check(is_array($input), 'Invalid consent box settings.');
+    $box = [];
+    foreach (['heading' => 80, 'message' => 600, 'decline' => 32, 'allow' => 32, 'reopen' => 48] as $key => $limit) {
+        $raw = $input[$key] ?? '';
+        check(is_string($raw), 'Use plain text for the consent box.');
+        $value = trim(str_replace(["\r\n", "\r"], "\n", $raw));
+        $checked = $key === 'message' ? str_replace("\n", ' ', $value) : $value;
+        check(!preg_match('/[\x00-\x1F<>]/', $checked) && preg_match('/^.{0,' . $limit . '}$/usD', $value),
+            "Use up to $limit characters of plain text for $key.");
+        check(!in_array($key, ['decline', 'allow', 'reopen'], true) || $value !== '', 'Fill in all three button labels.');
+        $box[$key] = $value;
+    }
+    check(strcasecmp($box['decline'], $box['allow']) !== 0, 'Give Allow and Decline different labels.');
+    $link = field($input, 'privacy', 1000, false);
+    if ($link !== '') {
+        check(preg_match('~^https?://~i', $link) && filter_var($link, FILTER_VALIDATE_URL)
+            && !isset(parse_url($link)['user']) && strpos($link, '\\') === false, 'Enter a complete HTTP or HTTPS privacy policy URL.');
+    }
+    $box['privacy'] = $link;
+    $box['position'] = choice($input, 'position', ['left', 'center', 'right']);
+    $box['theme'] = choice($input, 'theme', ['light', 'dark', 'sage']);
+    $days = field($input, 'days', 3);
+    check(ctype_digit($days) && (int)$days >= 1 && (int)$days <= 180, 'Remember choices for 1 to 180 days.');
+    $box['days'] = (int)$days;
+    return $box;
+}
+
 function configure($data) {
     $mode = choice($data, 'mode', ['local', 'gtm', 'gtag', 'load']);
     $measurement = '';
@@ -87,8 +116,12 @@ function configure($data) {
     }
     $width = field($data, 'width', 4);
     check(ctype_digit($width) && $width >= 320 && $width <= 1600, 'Choose a breakpoint from 320 to 1600 pixels.');
-    return ['mode' => $mode, 'measurement' => $measurement, 'width' => (int)$width,
+    $config = ['mode' => $mode, 'measurement' => $measurement, 'width' => (int)$width,
         'consent' => choice($data, 'consent', ['prompt', 'wp', 'bridge']), 'origin' => home_url('/')];
+    if (array_key_exists('box', $data)) {
+        $config['box'] = configure_box($data['box']);
+    }
+    return $config;
 }
 
 function require_page($d, $field) {
@@ -194,6 +227,9 @@ function save($request) {
             check(is_array($d['data'] ?? null), 'Missing settings.');
             $config = configure($d['data']);
             $previous = get_option(CONFIG);
+            if (!isset($config['box']) && isset($previous['box']) && $previous['origin'] === home_url('/')) {
+                $config['box'] = $previous['box'];
+            }
             if ($previous && $previous['origin'] !== home_url('/')) {
                 foreach ($tests as &$test) {
                     if ($test['status'] === 'running') {

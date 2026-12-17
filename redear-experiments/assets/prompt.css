@@ -1,17 +1,32 @@
 #ree-consent {
-  position: fixed; z-index: 1000000; left: 16px; bottom: 16px;
-  box-sizing: border-box; width: min(380px,calc(100vw - 32px)); padding: 20px;
-  background: #fff; color: #162438; border-radius: 12px;
-  box-shadow: 0 4px 40px #14263730; border: 1px solid #d3dce5;
-  font: 15px/1.5 system-ui, sans-serif; text-align: left;
+  --ree-paper:#fff; --ree-text:#162438; --ree-line:#cedae0; --ree-hover:#edf3f7; --ree-focus:#076ebb;
+  position:fixed; z-index:1000000; left:16px; bottom:16px;
+  box-sizing:border-box; width:min(380px,calc(100vw - 32px)); padding:20px;
+  max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow:auto;
+  background:var(--ree-paper); color:var(--ree-text); border-radius:12px;
+  box-shadow:0 5px 36px #14263726; border:1px solid var(--ree-line);
+  font:15px/1.5 system-ui,sans-serif; text-align:left; overflow-wrap:anywhere;
 }
-#ree-consent p { color: inherit; font: inherit; margin: 0 0 14px; }
+#ree-consent[data-position=right] { left:auto; right:16px; }
+#ree-consent[data-position=center] { left:50%; transform:translateX(-50%); }
+#ree-consent[data-theme=dark] {
+  --ree-paper:#162938; --ree-text:#fff; --ree-line:#405665; --ree-hover:#30495b; --ree-focus:#80e0d3;
+}
+#ree-consent[data-theme=sage] {
+  --ree-paper:#edfaf4; --ree-text:#103f37; --ree-line:#b5d5c9; --ree-hover:#d3efe2; --ree-focus:#0b6357;
+}
+#ree-consent strong { display:block; margin:0 0 8px; font:650 17px/1.3 system-ui,sans-serif; color:inherit; }
+#ree-consent p { color:inherit; font:inherit; margin:0; white-space:pre-line; }
+#ree-consent a { display:inline-block; margin-top:8px; font:inherit; color:inherit; text-decoration:underline; }
+#ree-consent > div { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 #ree-consent button {
-  border: 1px solid #293e55; font: 600 14px/1.2 system-ui, sans-serif;
-  background: #fff; color: #203447; padding: 11px 16px; border-radius: 7px;
-  cursor: pointer; letter-spacing: normal; text-transform: none; margin: 0 8px 0 0;
+  flex:1 1 115px; white-space:normal; min-width:0; overflow-wrap:anywhere;
+  border:1px solid currentColor; font:600 14px/1.3 system-ui,sans-serif;
+  background:transparent; color:inherit; padding:11px 13px; border-radius:7px;
+  cursor:pointer; letter-spacing:normal; text-transform:none; margin:0; text-align:center;
 }
-#ree-consent button:hover { background: #eef4fa; }
-#ree-consent button:focus-visible { outline: 3px solid #076ebb; outline-offset: 2px; }
-#ree-consent.ree-min { width: auto; padding: 0; left: 6px; bottom: 6px; border-radius: 6px; }
-#ree-consent.ree-min button { font-size: 12px; padding: 6px 9px; border: none; margin: 0; }
+#ree-consent button:hover { background:var(--ree-hover); color:inherit; }
+#ree-consent :is(button,a):focus-visible { outline:3px solid var(--ree-focus); outline-offset:2px; }
+#ree-consent.ree-min { padding:0; border-radius:7px; width:max-content; max-width:calc(100vw - 32px); }
+#ree-consent.ree-min button { font-size:13px; padding:8px 12px; border:none; margin:0; max-width:100%; }
+#ree-consent.ree-min button:focus-visible { outline-offset:-3px; }

@@ -12,7 +12,7 @@ if f"const VERSION = '{version}';" not in main:
     raise SystemExit("The plugin header must match the VERSION constant.")
 files = ['redear-experiments.php','uninstall.php','includes/api.php','includes/storage.php',
          'includes/updates.php','assets/admin.js','assets/visitor.js','assets/variant.js',
-         'assets/admin.css','assets/prompt.css','assets/soundcheck.png','README.md']
+         'assets/admin.css','assets/prompt.js','assets/prompt.css','assets/soundcheck.png','README.md']
 out = root / 'dist'
 out.mkdir(exist_ok=True)
 with zipfile.ZipFile(out / 'red-ear-soundcheck.zip', 'w') as archive:
