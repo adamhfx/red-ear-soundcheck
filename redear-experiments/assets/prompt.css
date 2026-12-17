@@ -26,6 +26,10 @@
   cursor:pointer; letter-spacing:normal; text-transform:none; margin:0; text-align:center;
 }
 #ree-consent button:hover { background:var(--ree-hover); color:inherit; }
+#ree-consent button[data-branded] {
+  background:var(--ree-fill); color:var(--ree-label); border-color:var(--ree-edge);
+}
+#ree-consent button[data-branded]:hover { text-decoration:underline; text-underline-offset:3px; }
 #ree-consent :is(button,a):focus-visible { outline:3px solid var(--ree-focus); outline-offset:2px; }
 #ree-consent.ree-min { padding:0; border-radius:7px; width:max-content; max-width:calc(100vw - 32px); }
 #ree-consent.ree-min button { font-size:13px; padding:8px 12px; border:none; margin:0; max-width:100%; }

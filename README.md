@@ -4,7 +4,11 @@
 
 A WordPress A/B testing plugin for Red Ear Media. Each installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
 
-## New in 1.2.0
+## New in 1.3.0
+
+Open **Soundcheck → Consent box → Edit colours** to use your WordPress palette or pick exact brand colours. The [colour guide](#match-a-clients-brand) explains the options. Sites upgrading from an earlier version keep their existing appearance.
+
+## Consent box settings
 
 Use **Soundcheck → Consent box** to customize the built-in prompt and preview both visitor choices. The wizard and settings use the lighter Soundcheck logo. Updating preserves existing experiments, reporting settings and consent decisions.
 
@@ -83,6 +87,20 @@ Call that function from the banner's initial consent callback and change callbac
 4. Try the buttons in **Live preview**. Preview actions never enroll visitors. **Restore defaults** changes the draft. Select **Save consent box** to apply the settings, clear page and CDN caches, then check a running test while signed out in a fresh browser.
 
 Saving the box does not switch consent sources. When the site already uses WP Consent API or a custom consent signal, that integration remains in control and Soundcheck keeps its own prompt hidden.
+
+### Match a client's brand
+
+Choose **Colour scheme** on the consent box page or in the setup wizard under **Customize consent box**.
+
+| Scheme | How it works |
+| --- | --- |
+| Follow theme | Uses the site’s page and button colours from Global Styles, with named palette colours and defaults as fallbacks. It checks text contrast and uses black or white if needed. Both decisions get equal styling. |
+| Custom | Choose the background and text for the box, Decline, Allow and the reopen button separately. Use a picker, type a six-digit hex value or select a theme swatch with the arrow next to the field. |
+| Light, Dark or Sage | Keeps the original Soundcheck preset, independent of WordPress theme changes. |
+
+**Follow theme** is the starting point on new installations with an available theme or editor palette. It resolves colours when the page is generated. Clear page and CDN caches after updating the site’s palette. Solid hex and RGB colours are supported. Gradients, translucent colours and unresolved CSS expressions fall back to solid colours.
+
+Select **Customize these colours** to start with the current theme values. **Custom** saves a fixed copy. Use **Copy theme colours** to refresh that draft. **Improve text contrast** changes only low-contrast text to black or white. Review the live preview and keep both choices easy to read. Save the consent box or complete the wizard to publish your changes.
 
 ## What to test
 

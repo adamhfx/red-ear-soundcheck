@@ -97,15 +97,89 @@
   function beginSettings() {
     const previous = state.settings && state.settings.origin === c.home ? state.settings : null;
     settings = previous ? {...previous} : {mode:'', measurement:'', consent:c.consentAPI ? 'wp' : 'prompt', width:767};
+    if (!previous && c.palette?.swatches.length) settings.box = {...window.RedEarPrompt.defaults,theme:'auto'};
     editor = null; step = 1; wizard(); detect(!previous); navigate();
   }
   let boxDraft, previewOpen = true;
+  const branding = window.RedEarPrompt;
+  const palette = (c.palette?.swatches || []).filter(s => branding.validHex(s.hex));
+  const autoColors = branding.readable(c.palette?.colors || {
+    paper:'#ffffff',text:'#162438',declineBg:'#075f59',declineText:'#ffffff',
+    allowBg:'#075f59',allowText:'#ffffff',reopenBg:'#075f59',reopenText:'#ffffff'
+  });
+  const resolvedBox = () => boxDraft.theme === 'auto' ? {...boxDraft,colors:autoColors} : boxDraft;
+  function colorControl(key,label) {
+    const hex = boxDraft.colors[key];
+    return '<div class="re-colour-field">' +
+      '<input type="color" data-picker="' + key + '" aria-label="Pick ' + label + '" value="' + hex + '">' +
+      '<input type="text" data-hex="' + key + '" aria-label="' + label + ' hex" maxlength="7" autocomplete="off" spellcheck="false" value="' + hex + '">' +
+      (palette.length ? btn('palette','▾','plain','aria-label="Theme colours for ' + label + '" aria-expanded="false" data-key="' + key + '"') : '') + '</div>';
+  }
+  function showColors() {
+    const panel = $('#re-colours');
+    const mode = boxDraft.theme;
+    if (mode === 'auto') {
+      const tiles = Object.entries({paper:'Box',text:'Text',allowBg:'Buttons',allowText:'Labels'}).map(([k,name]) =>
+        '<span><i style="background:' + autoColors[k] + '"></i>' + name + '</span>').join('');
+      panel.innerHTML = '<div class="re-auto">' + (palette.length
+        ? 'Follows the site’s colours and button styles. Text adjusts for readability.'
+        : 'Using global styles where available, with Soundcheck defaults for missing colours.') +
+        '<div class="re-colour-tiles">' + tiles + '</div>' + btn('customize','Customize these colours','link') + '</div>';
+    } else if (mode === 'custom') {
+      if (!boxDraft.colors) boxDraft.colors = {...autoColors};
+      panel.innerHTML = '<div class="re-actions"><h4>Custom colours</h4>' +
+        btn('use-theme','Copy theme colours','link push') + '</div>' +
+        small('Use a colour picker, enter a hex code' + (palette.length ? ' or open ▾ to choose a theme colour.' : '.') +
+          ' Custom colours stay fixed when the theme changes.') +
+        branding.pairs.map(([bg,fg,label]) => '<div class="re-colour-group"><div class="re-row"><b>' + label +
+          '</b><span data-ratio="' + bg + '"></span></div><div class="re-pair"><div>Background' +
+          colorControl(bg,label + ' background') + '</div><div>Text' + colorControl(fg,label + ' text') +
+          '</div></div><div class="re-swatches" hidden></div></div>').join('') +
+        '<div class="re-note re-warn" id="re-contrast" role="status" hidden>Some text has low contrast. Aim for at least 4.5 to 1. ' +
+        btn('fix-contrast','Improve text contrast','link') + '</div>';
+      updateContrast();
+    } else panel.replaceChildren();
+  }
+  function updateContrast() {
+    let warn = false;
+    for (const [bg,fg] of branding.pairs) {
+      const ratio = branding.contrast(boxDraft.colors[bg],boxDraft.colors[fg]);
+      const tag = $('[data-ratio="' + bg + '"]');
+      tag.textContent = (ratio < 4.5 ? 'Low contrast · ' : '') + (Math.floor(ratio * 100) / 100) + ':1';
+      tag.classList.toggle('low', ratio < 4.5);
+      warn = warn || ratio < 4.5;
+    }
+    $('#re-contrast').hidden = !warn;
+  }
+  function setColor(key,value,typing = false) {
+    const hex = value.trim().replace(/^#?/,'#').toLowerCase();
+    const input = $('[data-hex="' + key + '"]');
+    input.setAttribute('aria-invalid', String(!branding.validHex(hex)));
+    if (!branding.validHex(hex)) return;
+    boxDraft.colors[key] = hex;
+    if (!typing) input.value = hex;
+    $('[data-picker="' + key + '"]').value = hex;
+    updateContrast();
+    renderBoxPreview(!key.startsWith('reopen'));
+  }
+  function togglePalette(el,key) {
+    const open = el.getAttribute('aria-expanded') === 'true';
+    $$('.re-swatches').forEach(node => { node.hidden = true; });
+    $$('[data-do="palette"]').forEach(node => node.setAttribute('aria-expanded','false'));
+    if (open) return;
+    el.setAttribute('aria-expanded','true');
+    const group = $('.re-swatches',el.closest('.re-colour-group'));
+    group.innerHTML = palette.map(({name,hex}) => btn('swatch','', 're-chip',
+      'data-key="' + key + '" data-value="' + hex + '" style="background:' + hex +
+      '" title="' + esc(name + ' ' + hex) + '" aria-label="' + esc(name + ' ' + hex) + '"')).join('');
+    group.hidden = false;
+  }
   const positions = {left:'Bottom left',center:'Bottom centre',right:'Bottom right'};
   function renderBoxPreview(open) {
     previewOpen = open;
     const surface = $('#re-box-surface');
     const restoreFocus = surface.contains(document.activeElement);
-    const view = window.RedEarPrompt.render({mode:settings.mode, box:boxDraft},open,
+    const view = window.RedEarPrompt.render({mode:settings.mode, box:resolvedBox()},open,
       () => renderBoxPreview(false), () => renderBoxPreview(true));
     surface.dataset.position = boxDraft.position;
     surface.replaceChildren(view);
@@ -115,6 +189,7 @@
   function boxEditor(reset = false) {
     const prompt = window.RedEarPrompt;
     boxDraft = {...prompt.defaults, ...(reset ? {} : settings.box)};
+    if (boxDraft.colors) boxDraft.colors = {...boxDraft.colors};
     const b = boxDraft;
     const control = (key,label,html,hint) => field(key,label,html.replace('data-field=', 'data-box='),hint);
     const textField = (key,label,max,hint = '') => control(key,label,input(key,b[key],'','maxlength="' + max + '"'),hint);
@@ -123,7 +198,8 @@
     const lead = inactive ? note('The built-in box is off. This site uses ' + esc(consents[settings.consent]) +
       '. Saving these options keeps that connection. To switch, select <strong>Ask on test pages</strong> in Settings.',true) : '';
     const cancel = step ? btn('box-back','Cancel','plain') : '<a class="re-btn plain" href="' + esc(c.dashboard) + '">Back to tests</a>';
-    layout('<div class="re-heading">' + title('Consent box','Ask visitors before including them in a Soundcheck test.') + cancel + '</div>' +
+    layout('<div class="re-heading">' + title('Consent box','Ask visitors before including them in a Soundcheck test.') +
+      '<div class="re-actions">' + btn('box-colours','Edit colours') + cancel + '</div></div>' +
       lead + '<div class="re-grid re-box-editor"><section class="re-panel"><h3>Message and buttons</h3>' +
       textField('heading','Heading (optional)',80) +
       control('message','Message','<textarea rows="5" maxlength="600" id="re-message" data-field="message" placeholder="' +
@@ -134,7 +210,8 @@
       textField('privacy','Privacy policy URL (optional)',1000,policy) +
       '<hr><h3>Appearance and timing</h3><div class="re-pair">' +
       control('position','Position',option('position',b.position,positions)) +
-      control('theme','Colour scheme',option('theme',b.theme,{light:'Light',dark:'Dark',sage:'Sage'})) + '</div>' +
+      control('theme','Colour scheme',option('theme',b.theme,{auto:'Follow theme',custom:'Custom',light:'Light',dark:'Dark',sage:'Sage'})) +
+      '</div><div id="re-colours"></div>' +
       control('days','Remember choice (days)',input('days',b.days,'180','maxlength="3" inputmode="numeric"'),
         'Choose 1–180 days. Applies to new decisions. Existing choices keep their expiry date.') +
       '<div class="re-actions">' + btn('box-reset','Restore defaults','link') +
@@ -143,12 +220,15 @@
       '<div id="re-box-surface"></div><p>Try either button to see how visitors reopen the box. Preview clicks stay here.</p>' +
       '<hr><p>' + (step ? 'Your changes take effect when you finish setup.' :
         'This prompt controls Soundcheck experiments only. Use an existing site banner if one is already active.') + '</p></aside></div>', !step);
+    showColors();
     renderBoxPreview(true);
     navigate();
   }
   function checkBox() {
     const b = {...boxDraft};
-    for (const key of Object.keys(b)) b[key] = String(b[key]).trim();
+    if (b.theme !== 'custom') delete b.colors;
+    else if ($('[data-hex][aria-invalid="true"]')) throw Error('Enter a six-digit hex code for each colour, such as #075f59.');
+    for (const key of Object.keys(b)) if (key !== 'colors') b[key] = String(b[key]).trim();
     if (!b.allow || !b.decline || !b.reopen) throw Error('Fill in all three button labels.');
     if (b.allow.toLowerCase() === b.decline.toLowerCase()) throw Error('Give Allow and Decline different labels.');
     if (!/^\d{1,3}$/.test(b.days) || +b.days < 1 || +b.days > 180) throw Error('Remember choices for 1 to 180 days.');
@@ -551,8 +631,13 @@
   }
   root.addEventListener('input', e => {
     const el = e.target, field = el.dataset.field;
+    if (el.dataset.hex || el.dataset.picker) {
+      setColor(el.dataset.hex || el.dataset.picker,el.value,!!el.dataset.hex);
+      return;
+    }
     if (el.dataset.box) {
       boxDraft[el.dataset.box] = el.value;
+      if (el.dataset.box === 'theme') { showColors(); renderBoxPreview(true); return; }
       renderBoxPreview(el.dataset.box === 'reopen' ? false :
         ['heading','message','privacy','allow','decline'].includes(el.dataset.box) ? true : previewOpen);
       return;
@@ -595,6 +680,23 @@
           step = 0; home(); navigate(); break;
         case 'box-edit': boxEditor(); break;
         case 'box-reset': boxEditor(true); break;
+        case 'box-colours':
+          $('#re-theme').scrollIntoView({block:'center'});
+          $('#re-theme').focus({preventScroll:true}); break;
+        case 'customize':
+        case 'use-theme':
+          $('#re-theme').value = boxDraft.theme = 'custom';
+          boxDraft.colors = {...autoColors};
+          showColors(); renderBoxPreview(true); break;
+        case 'fix-contrast':
+          boxDraft.colors = branding.readable(boxDraft.colors);
+          showColors(); renderBoxPreview(previewOpen); break;
+        case 'palette': togglePalette(el,key); break;
+        case 'swatch': {
+          setColor(key,el.dataset.value);
+          const trigger = $('[data-do="palette"][data-key="' + key + '"]');
+          togglePalette(trigger,key); trigger.focus({preventScroll:true}); break;
+        }
         case 'policy':
           $('#re-privacy').value = boxDraft.privacy = c.privacy;
           renderBoxPreview(true); break;

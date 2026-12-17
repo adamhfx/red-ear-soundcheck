@@ -6,6 +6,7 @@ define('ABSPATH', __DIR__);
 function add_action(...$args) {}
 function home_url($path) { return 'https://example.test' . $path; }
 require __DIR__ . '/../redear-experiments/includes/api.php';
+require __DIR__ . '/../redear-experiments/includes/palette.php';
 function expect($ok, $message) {
     if (!$ok) throw new \RuntimeException($message);
 }
@@ -35,3 +36,40 @@ foreach ($cases as $i=>$case) {
     throw new \RuntimeException("Invalid consent box case $i was accepted.");
 }
 echo "Consent validation passed for existing settings, all three sources, duration limits and " . count($cases) . " invalid inputs.\n";
+
+function wp_get_global_settings($path) {return $GLOBALS['palettes'];}
+function get_theme_support($name) {return $GLOBALS['classic'] ?? false;}
+function wp_get_global_styles() {return $GLOBALS['styles'];}
+function sanitize_text_field($value) {return strip_tags($value);}
+$palettes = [
+    'default'=>[['slug'=>'vivid-red','name'=>'Red','color'=>'#ff0011']],
+    'theme'=>[['slug'=>'base','name'=>'Paper','color'=>'#ABC'],['slug'=>'primary','color'=>'#102030']],
+    'custom'=>[['slug'=>'primary','name'=>'Site blue','color'=>'#0636aa'],['slug'=>'bad','color'=>'url(abc)']]
+];
+$styles = ['color'=>['text'=>'#222222','background'=>'var(--wp--preset--color--base)'],
+    'elements'=>['button'=>['color'=>['background'=>'var:preset|color|primary','text'=>'rgb(255, 255, 255)']]]];
+$theme = consent_palette();
+expect(count($theme['swatches'])===2 && $theme['swatches'][1]['name']==='Site blue','Palette source priority.');
+expect($theme['colors']['paper']==='#aabbcc' && $theme['colors']['allowBg']==='#0636aa'
+    && $theme['colors']['allowText']==='#ffffff', 'Global styles were not resolved.');
+$palettes['custom'][0]['color']='#bb2200';
+expect(consent_palette()['colors']['declineBg']==='#bb2200','Auto did not follow a changed site colour.');
+$styles = $palettes = [];
+$classic = [[['slug'=>'primary','color'=>'#442255']]];
+expect(consent_palette()['colors']['allowBg']==='#442255','Classic editor palette support.');
+$classic=false;
+expect(consent_palette()['colors']['allowBg']==='#075f59','Missing palette fallback.');
+expect(solid_hex('rgba(20,10,0,0.3)')==='' && solid_hex('#ffff00;position:fixed')==='', 'Unsafe colour accepted.');
+$manual = array_merge($box,['theme'=>'custom','colors'=>$theme['colors']]);
+$saved = configure_box($manual);
+ksort($manual);
+ksort($saved);
+expect($saved===$manual, 'Custom box did not round trip.');
+expect(!isset(configure_box(array_merge($manual,['theme'=>'auto']))['colors']), 'Stored stale theme values.');
+foreach (['red','bad','#12zz00','#122334;top:0', ['green'], null] as $bad) {
+    $manual['colors']['text']=$bad;
+    try { configure_box($manual); }
+    catch (\InvalidArgumentException $e) { continue; }
+    throw new \RuntimeException('Invalid manual colour accepted.');
+}
+echo "Theme, classic and custom palette tests passed.\n";

@@ -36,11 +36,11 @@ test('integrations stay independent of prompt and escape unsafe URLs', async()=>
  for(const consent of ['wp','bridge']){const v=await visitor({consent,box:custom});assert.equal(v.get(),null);assert.equal(v.win.localStorage.length,0);assert.deepEqual(v.events,[]);}
  const v=await visitor({mode:'gtm',box:{heading:'<img>',privacy:'javascript:alert(1)'}});assert.equal(v.get().querySelector('img,a'),null);assert(v.get().textContent.includes('Google Analytics'));
 });
-async function admin(previous,boxPage) {
+async function admin(previous,boxPage,palette) {
  const win=new JSDOM('<body><div id="ree-app"></div></body>',{url:url+'wp-admin/admin.php',runScripts:'outside-only'}).window;
  const d=win.document,query=s=>d.querySelector(s);
  let last=null;
- win.reeConfig={boxPage,api:url+'api/',dashboard:url+'main',boxUrl:url+'settings',home:url,site:'Demo',logo:'/demo.png',version:'1.2.0'};
+ win.reeConfig={boxPage,palette,api:url+'api/',dashboard:url+'main',boxUrl:url+'settings',home:url,site:'Demo',logo:'/demo.png',version:'1.3.0'};
  win.AbortSignal=AbortSignal;win.scrollTo=()=>{};win.HTMLElement.prototype.scrollIntoView=()=>{};
  win.fetch=async (path,req)=>{if(path===url)return {ok:true,text:async()=>''};if(req?.body)last=JSON.parse(req.body);
  return {ok:true,json:async()=>({settings:last?.data??previous,revision:'rev',tests:[],pages:[]})};};
@@ -70,4 +70,38 @@ test('editing an inactive prompt keeps the existing consent provider and analyti
  const prior={...settings,consent:'bridge',mode:'gtag',measurement:'G-TEST001',width:820};
  const a=await admin(prior,true);assert(a.query('.re-warn'));await a.click('box-save');
  const {box,...rest}=a.last().data;assert.deepEqual(rest,prior);
+});
+const colors={paper:'#fefefe',text:'#162438',allowBg:'#ffee58',allowText:'#ffffff',
+  declineBg:'#075f59',declineText:'#ffffff',reopenBg:'#335577',reopenText:'#ffffff'};
+const palette={colors,swatches:[{name:'Violet',hex:'#512da8'}]};
+test('theme mode corrects contrast and sends no snapshot of the palette when saved',async()=>{
+ const a=await admin(settings,true,palette);a.field('theme','auto');
+ assert.equal(a.query('#ree-consent button:last-child').style.getPropertyValue('--ree-label'),'#000000');
+ assert.equal(a.query('#ree-consent button').style.getPropertyValue('--ree-label'),'#ffffff');
+ await a.click('box-save');assert.equal(a.last().data.box.theme,'auto');assert(!a.last().data.box.colors);
+});
+test('custom picker, swatches, invalid values, contrast fix and saved preview',async()=>{
+ const a=await admin(settings,true,palette);a.field('theme','auto');await a.click('customize');
+ const input=(s,value)=>{const el=a.query(s);el.value=value;el.dispatchEvent(new a.win.Event('input',{bubbles:true}));};
+ await a.click('palette');await a.click('swatch');
+ assert.equal(a.query('[data-hex=paper]').value,'#512da8');
+ input('[data-picker=allowBg]','#112233');input('[data-hex=allowText]','112233');
+ assert(!a.query('#re-contrast').hidden);await a.click('fix-contrast');
+ assert(a.query('#re-contrast').hidden);assert.equal(a.query('[data-hex=allowText]').value,'#ffffff');
+ input('[data-hex=text]','invalid');await a.click('box-save');assert.equal(a.last(),null);
+ input('[data-hex=text]','ffffff');input('[data-hex=reopenBg]','#007766');
+ assert.equal(a.query('#ree-consent button').style.getPropertyValue('--ree-fill'),'#007766');
+ await a.click('box-save');const saved=a.last().data.box;
+ assert.equal(saved.colors.paper,'#512da8');assert.equal(saved.colors.allowBg,'#112233');
+ const v=await visitor({box:saved});
+ assert.equal(v.get().style.getPropertyValue('--ree-paper'),'#512da8');
+ assert.equal(v.button(1).style.getPropertyValue('--ree-fill'),'#112233');
+ assert.equal(v.button(0).style.getPropertyValue('--ree-fill'),'#075f59');
+ v.button(0).click();assert.equal(v.button(0).style.getPropertyValue('--ree-fill'),'#007766');
+ assert.deepEqual(v.events,[]);
+});
+test('new installations can follow the theme without opening the box editor',async()=>{
+ const a=await admin(null,false,palette);a.query('[name=mode][value=local]').click();
+ await a.click('next');await a.click('next');await a.click('next');
+ assert.equal(a.last().data.box.theme,'auto');assert(!a.last().data.box.colors);
 });

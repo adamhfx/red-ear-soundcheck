@@ -10,7 +10,7 @@ main = (plugin / (slug + '.php')).read_text(encoding='utf8')
 version = re.search(r'^\s*\* Version: (\d+\.\d+\.\d+)\s*$', main, re.M)[1]
 if f"const VERSION = '{version}';" not in main:
     raise SystemExit("The plugin header must match the VERSION constant.")
-files = ['redear-experiments.php','uninstall.php','includes/api.php','includes/storage.php',
+files = ['redear-experiments.php','uninstall.php','includes/api.php','includes/palette.php','includes/storage.php',
          'includes/updates.php','assets/admin.js','assets/visitor.js','assets/variant.js',
          'assets/admin.css','assets/prompt.js','assets/prompt.css','assets/soundcheck.png','README.md']
 out = root / 'dist'

@@ -121,6 +121,33 @@
 #ree-app .re-screen { background:#dbe4e8; flex:1; min-height:0; overflow:auto; border:1px solid var(--line); }
 #ree-app iframe { border:none; margin:0 auto; display:block; max-width:none; background:white; }
 #ree-app .re-box-link { margin-top:12px; }
+#re-colours .re-auto { margin-top:15px; padding:14px 16px; background:#f1f7f6; border-radius:9px; }
+#re-colours .re-colour-tiles, #re-colours .re-swatches { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 6px; }
+#re-colours .re-colour-tiles span { display:inline-flex; gap:6px; align-items:center; font-size:13px; }
+#re-colours .re-colour-tiles i { width:20px; height:20px; border-radius:50%; border:1px solid #0002; }
+#ree-app .re-colour-group { margin:16px 0; border-bottom:1px solid var(--line); padding-bottom:15px; }
+#ree-app .re-colour-group .re-row { padding:0 0 7px; border:0; flex-flow:row wrap; gap:3px 8px; }
+#ree-app .re-colour-group .re-pair { font-size:13px; color:var(--muted); }
+#ree-app .re-colour-group [data-ratio] { color:var(--accent); font-size:13px; font-variant-numeric:tabular-nums; }
+#ree-app .re-colour-group [data-ratio].low { color:#a02c20; font-weight:600; }
+#ree-app .re-colour-field {
+  display:flex; align-items:center; gap:6px; padding:4px 6px; margin:4px 0 0;
+  border:1px solid #b6c9cd; border-radius:8px; background:white; min-width:0;
+}
+#ree-app .re-colour-field input[type=color] {
+  width:32px; height:32px; flex:none; padding:0; cursor:pointer; border-radius:6px; border:1px solid #0002; background:none;
+}
+#ree-app .re-colour-field input::-webkit-color-swatch-wrapper { padding:0; }
+#ree-app .re-colour-field input::-webkit-color-swatch { border:0; border-radius:5px; }
+#ree-app .re-colour-field input[data-hex] {
+  flex:1; min-width:72px; padding:0 3px; font:14px/1.3 monospace; border:none; min-height:30px;
+}
+#ree-app .re-colour-field input[aria-invalid=true] { box-shadow:inset 0 -2px #af2d21; }
+#ree-app .re-colour-field button { min-width:27px; padding:0; font-size:18px; }
+#ree-app .re-colour-field button[aria-expanded=true] { background:#d5ece8; }
+#ree-app .re-swatches .re-chip { width:32px; min-height:32px; padding:0; border-radius:50%; border:1px solid #0003; }
+#ree-app .re-swatches .re-chip:hover { box-shadow:0 0 0 2px white, 0 0 0 4px var(--accent); }
+#ree-app .re-colour-group .re-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); }
 #ree-app .re-box-editor { grid-template-columns:minmax(0,1.1fr) minmax(390px,1fr); }
 #ree-app .re-box-editor textarea {
   display:block; resize:vertical; font:inherit; width:100%; min-height:120px; padding:10px 12px;

@@ -100,7 +100,16 @@ function configure_box($input) {
     }
     $box['privacy'] = $link;
     $box['position'] = choice($input, 'position', ['left', 'center', 'right']);
-    $box['theme'] = choice($input, 'theme', ['light', 'dark', 'sage']);
+    $box['theme'] = choice($input, 'theme', ['light', 'dark', 'sage', 'auto', 'custom']);
+    if ($box['theme'] === 'custom') {
+        $colors = $input['colors'] ?? null;
+        check(is_array($colors), 'Choose colours for the consent box and buttons.');
+        foreach (['paper','text','allowBg','allowText','declineBg','declineText','reopenBg','reopenText'] as $key) {
+            $value = $colors[$key] ?? '';
+            check(is_string($value) && preg_match('/^#[0-9a-fA-F]{6}$/D', $value), 'Enter six-digit hex colours.');
+            $box['colors'][$key] = strtolower($value);
+        }
+    }
     $days = field($input, 'days', 3);
     check(ctype_digit($days) && (int)$days >= 1 && (int)$days <= 180, 'Remember choices for 1 to 180 days.');
     $box['days'] = (int)$days;
