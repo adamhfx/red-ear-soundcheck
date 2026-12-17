@@ -25,7 +25,7 @@ with zipfile.ZipFile(out / 'red-ear-soundcheck.zip', 'w') as archive:
         else:
             data = data.replace(b'\r\n', b'\n')
             if name == 'README.md':
-                data = data.replace(b'redear-experiments/assets/soundcheck.png', b'assets/soundcheck.png')
+                data = data.replace(b'docs/soundcheck-header.svg', b'assets/soundcheck.png')
         info = zipfile.ZipInfo(slug + '/' + name, (2026, 1, 1, 0, 0, 0))
         info.external_attr = 0o100644 << 16
         archive.writestr(info, data, zipfile.ZIP_DEFLATED, compresslevel=9)

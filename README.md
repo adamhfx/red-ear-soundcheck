@@ -1,6 +1,6 @@
 # Red Ear Soundcheck
 
-<img src="redear-experiments/assets/soundcheck.png" width="255" alt="Red Ear Soundcheck">
+<img src="docs/soundcheck-header.svg" width="324" alt="Red Ear Soundcheck">
 
 Red Ear Soundcheck runs A/B tests on [Astro sites](astro/README.md) and [WordPress sites](#wordpress-plugin). Both support Google Analytics 4. Google Sheets reporting is available for Astro only.
 
