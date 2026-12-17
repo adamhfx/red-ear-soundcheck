@@ -40,7 +40,7 @@ async function admin(previous,boxPage,palette,settingsPage=false,fragment='') {
  const win=new JSDOM('<body><div id="ree-app"></div></body>',{url:url+'wp-admin/admin.php'+fragment,runScripts:'outside-only'}).window;
  const d=win.document,query=s=>d.querySelector(s);
  let last=null;
- win.reeConfig={boxPage,settingsPage,palette,api:url+'api/',dashboard:url+'main',boxUrl:url+'consent',settingsUrl:url+'settings',home:url,site:'Demo',logo:'/demo.png',version:'1.3.1'};
+ win.reeConfig={boxPage,settingsPage,palette,api:url+'api/',dashboard:url+'main',boxUrl:url+'consent',settingsUrl:url+'settings',home:url,site:'Demo',logo:'/demo.png',version:'1.3.2'};
  win.AbortSignal=AbortSignal;win.scrollTo=()=>{};win.HTMLElement.prototype.scrollIntoView=()=>{};
  win.fetch=async (path,req)=>{if(path===url)return {ok:true,text:async()=>''};if(req?.body)last=JSON.parse(req.body);
  return {ok:true,json:async()=>({settings:last?.data??previous,revision:'rev',tests:[],pages:[]})};};
@@ -66,8 +66,11 @@ test('Settings opens the existing configuration without writing and the dashboar
  await a.click('box-back');await a.click('next');
  assert.match(a.query('[data-do=next]').textContent,/Save settings/);assert.equal(a.last(),null);
 });
-test('Tests, Consent box and each Settings step share one header and title layout',async()=>{
+test('Tests, Consent Box and every Settings step share the sidebar order and header layout',async()=>{
  const dashboard=await admin(settings,false);
+ const links=Array.from(dashboard.query('nav').children);
+ assert.deepEqual(links.map(el=>el.textContent.trim()),['Tests','Consent Box','Settings']);
+ assert.deepEqual(links.map(el=>el.href||el.dataset.do),['home',url+'consent',url+'settings']);
  const header=dashboard.query('.re-top').outerHTML;
  const check=a=>{
   assert.equal(a.query('.re-top').outerHTML,header);

@@ -4,17 +4,19 @@
 
 A WordPress A/B testing plugin for Red Ear Media. Each installation has separate settings, tests and results. The ZIP includes the PHP, JavaScript and CSS source. There is no build step or hosted account.
 
-## New in 1.3.1
+## New in 1.3.2
 
-Open **Soundcheck → Settings** in the WordPress sidebar to review analytics, choose a consent provider or change the mobile breakpoint. Tests, Consent box and Settings now share the same header and page width. Select **Save settings** on the review step to apply changes, or **Cancel** on the first step to return to Tests without saving.
+The Soundcheck header now lists **Tests**, **Consent Box** and **Settings** in the same order as the WordPress sidebar.
+
+Open **Soundcheck → Settings** to review analytics, choose a consent provider or change the mobile breakpoint. Select **Save settings** on the review step to apply changes, or **Cancel** on the first step to return to Tests without saving.
 
 ## Consent box colours
 
-Open **Soundcheck → Consent box → Edit colours** to use your WordPress palette or pick exact brand colours. The [colour guide](#match-a-clients-brand) explains the options. Sites upgrading from an earlier version keep their existing appearance.
+Open **Soundcheck → Consent Box → Edit colours** to use your WordPress palette or pick exact brand colours. The [colour guide](#match-a-clients-brand) explains the options. Sites upgrading from an earlier version keep their existing appearance.
 
 ## Consent box settings
 
-Use **Soundcheck → Consent box** to customize the built-in prompt and preview both visitor choices. The wizard and settings use the lighter Soundcheck logo. Updating preserves existing experiments, reporting settings and consent decisions.
+Use **Soundcheck → Consent Box** to customize the built-in prompt and preview both visitor choices. The wizard and settings use the lighter Soundcheck logo. Updating preserves existing experiments, reporting settings and consent decisions.
 
 ## Installing or upgrading from 1.0.x
 
@@ -85,7 +87,7 @@ Call that function from the banner's initial consent callback and change callbac
 
 ### Customize the consent box
 
-1. In the setup wizard choose **Consent & devices → Ask on test pages → Customize consent box**. Return to setup and complete the final save. On an existing site go directly to **Soundcheck → Consent box** in the WordPress sidebar.
+1. In the setup wizard choose **Consent & devices → Ask on test pages → Customize consent box**. Return to setup and complete the final save. On an existing site go directly to **Soundcheck → Consent Box** in the WordPress sidebar.
 2. Add an optional heading, edit the message and label the decline, allow and reopen buttons. A blank message uses the default explanation for the current reporting mode. If you write your own, describe browser storage and measurement, including any use of Google Analytics.
 3. Add a privacy policy link if desired. Choose a bottom position, colour scheme and how long to remember a new choice (1–180 days). Existing choices keep their original expiry. Test assignments still last up to 30 days.
 4. Try the buttons in **Live preview**. Preview actions never enroll visitors. **Restore defaults** changes the draft. Select **Save consent box** to apply the settings, clear page and CDN caches, then check a running test while signed out in a fresh browser.

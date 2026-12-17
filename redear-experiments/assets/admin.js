@@ -59,8 +59,9 @@
   function layout(content) {
     const nav = state.settings?.origin === c.home;
     root.innerHTML = '<div class="re-top"><img class="re-brand" src="' + esc(c.logo) + '" width="240" height="80" alt="Red Ear Soundcheck">' +
-      (nav ? '<nav>' + btn('home','Tests','plain') + settingsLink('Settings','plain') +
-        '<a class="re-btn plain" href="' + esc(c.boxUrl) + '">' + icon('shield') + ' Consent box</a></nav>' : '') +
+      (nav ? '<nav>' + btn('home','Tests','plain') +
+        '<a class="re-btn plain" href="' + esc(c.boxUrl) + '">' + icon('shield') + ' Consent Box</a>' +
+        settingsLink('Settings','plain') + '</nav>' : '') +
       '<span class="re-site">' + esc(new URL(c.home).host) + '</span></div><div id="re-error" hidden role="alert"></div>' +
       (notice ? note(esc(notice)) : '') + content + '<div class="re-foot">Red Ear Media &nbsp; / &nbsp; Soundcheck ' + esc(c.version) + '</div>';
     notice = '';
